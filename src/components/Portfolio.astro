@@ -47,7 +47,7 @@ const anc = (a) => (en ? (a === 'start' ? 'end' : a === 'end' ? 'start' : a) : a
 const awardGroupCap = en ? T.groupCap : awardGroup?.caption;
 const sec = Object.fromEntries(order.map((k, i) => [k, String(i + 1).padStart(2, '0')]));
 ---
-<Base title={T.title} description={en ? `My portfolio and projects since ${y0}.` : `ملف أعمالي ومشاريعي منذ ${y0}.`} noindex cta={null} bare>
+<Base title={T.title} description={en ? `My portfolio and projects since ${y0}.` : `ملف أعمالي ومشاريعي منذ ${y0}.`} noindex cta={null} bare theme="classic">
   <main class="pp-doc" id="main" dir={en ? 'ltr' : undefined} lang={en ? 'en' : undefined}>
     <p class="no-print pp-bar"><a class="pill" href={href(T.file)} download>{T.dl}</a><a class="more" href={href('/')}>{T.back}</a></p>
 

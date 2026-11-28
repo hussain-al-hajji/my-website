@@ -50,7 +50,7 @@ const tagSecs = getGroups('bio', bio).filter((g) => !g.block && g.style === 'chi
 const siteShort = abs('/').replace(/^https?:\/\//, '').replace(/\/$/, '');
 const inShort = c.linkedin.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 ---
-<Base title={T.title} description={pe.lead} noindex cta={null} bare>
+<Base title={T.title} description={pe.lead} noindex cta={null} bare theme="classic">
   <main class="pf-page" id="main">
     <p class="no-print pf-bar"><a class="pill" href={href(T.file)} download>{T.dl}</a><button type="button" class="more" onclick="print()">{T.print}</button></p>
     <article class="pf" dir={en ? 'ltr' : undefined} lang={en ? 'en' : undefined}>

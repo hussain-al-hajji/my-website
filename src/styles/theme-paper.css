@@ -1,0 +1,84 @@
+/* ثيم «الورق»: مستوحى من ملصق تحريري بورق كريمي محبب، وأزرق وأحمر صريحين، وخطوط هندسية رفيعة وشبكات نقاط.
+   يُفعَّل بـ <html data-theme="paper"> (يُختار من لوحة التحكم)، ولا يمسّ ملفات PDF التي تُبنى دائماً بالثيم الأصلي. */
+:root[data-theme="paper"]{
+  --bg:#f5eadb; --bg-alt:#ecdcc7; --dark:#1d3461; --tile-dark:#243f70;
+  --ink:#1b2333; --ink-2:#5b6170; --on-dark:#f5eadb; --on-dark-2:#b9c4d8;
+  --action:#b02f25; --action-on-dark:#ff9f8f;
+  --hair:#dcc9b0; --hair-dark:#34507f;
+  --blue:#2b5592; --blue-soft:#3d6fb4; --red:#d0402f;
+  --tint:#e7eef8; --tint-line:#c7d5ea;
+  /* حبيبات الورق: ضجيج دقيق شفاف فوق لون الخلفية */
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .27 0 0 0 0 .18 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --dots:radial-gradient(circle,rgba(43,85,146,.55) 1.4px,transparent 1.8px);
+  --halftone:radial-gradient(circle,rgba(255,255,255,.07) 1px,transparent 1.5px);
+}
+
+/* الورق المحبب في الأسطح الفاتحة */
+[data-theme="paper"] body,
+[data-theme="paper"] .hero,
+[data-theme="paper"] .sec:not(.dark),
+[data-theme="paper"] .page-head:not(.dark),
+[data-theme="paper"] .foot,
+[data-theme="paper"] .card-page,
+[data-theme="paper"] .wf-paper{background-image:var(--grain)}
+/* الأقسام الداكنة: كحلي بنقاط طباعة نصفية */
+[data-theme="paper"] .dark{background-image:var(--halftone);background-size:12px 12px}
+
+/* الأزرار والروابط: الأحمر للإجراء، والأزرق للروابط */
+[data-theme="paper"] .pill:hover{background:#8f261d}
+[data-theme="paper"] .dark .pill:hover{background:#ffb8ab}
+[data-theme="paper"] .more{color:var(--blue)}
+[data-theme="paper"] .dark .more{color:var(--action-on-dark)}
+
+/* الشريط العلوي والقوائم والطبقات */
+[data-theme="paper"] .gnav{background:rgba(29,52,97,.93);color:#eef1f7}
+[data-theme="paper"] .lnav{background:rgba(245,234,219,.84)}
+[data-theme="paper"] .mnav{background:rgba(29,52,97,.98)}
+[data-theme="paper"] .sov{background:rgba(29,52,97,.5)}
+[data-theme="paper"] .mtag{background:rgba(29,52,97,.8)}
+[data-theme="paper"] .tip{background:var(--bg)}
+
+/* الغلاف: دائرة زرقاء بنقاط نصفية وأخرى حمراء خلف الصورة، وخطوط بناء رفيعة وشبكة نقاط */
+[data-theme="paper"] .pfig{isolation:isolate}
+[data-theme="paper"] .pfig::before,[data-theme="paper"] .pfig::after{content:"";position:absolute;z-index:-1;border-radius:50%;pointer-events:none}
+[data-theme="paper"] .pfig::before{width:64%;aspect-ratio:1;inset-inline-end:-40%;top:30%;background:radial-gradient(circle,rgba(255,255,255,.22) 1px,transparent 1.6px) 0 0/7px 7px,var(--blue-soft);opacity:.9}
+[data-theme="paper"] .pfig::after{width:52%;aspect-ratio:1;inset-inline-start:-32%;top:44%;background:radial-gradient(circle,rgba(255,255,255,.16) 1px,transparent 1.6px) 0 0/7px 7px,var(--red);opacity:.88}
+[data-theme="paper"] .ringstage{background:
+  linear-gradient(90deg,transparent calc(14% - .5px),rgba(43,85,146,.28) 14%,transparent calc(14% + .6px)) 0 0/100% 100% no-repeat,
+  linear-gradient(0deg,transparent calc(18% - .5px),rgba(43,85,146,.22) 18%,transparent calc(18% + .6px)) 0 0/100% 100% no-repeat}
+[data-theme="paper"] .ringstage::before{content:"";position:absolute;inset-inline-end:7%;top:12%;width:84px;height:56px;pointer-events:none;background:var(--dots);background-size:14px 14px}
+[data-theme="paper"] .ringstage::after{content:"";position:absolute;inset-inline-end:8%;bottom:10%;width:26px;height:26px;background:var(--red);pointer-events:none}
+
+/* المربع الأحمر الصغير: علامة العناوين الرئيسية */
+[data-theme="paper"] .page-head h1::after,[data-theme="paper"] .close h2::after{content:"";display:block;width:14px;height:14px;background:var(--red);margin:20px auto 0}
+[data-theme="paper"] .page-head .kicker,[data-theme="paper"] .wf-kicker{color:var(--blue)}
+[data-theme="paper"] .page-head.dark .kicker{color:var(--action-on-dark)}
+
+/* الخرائط في الأقسام الداكنة */
+[data-theme="paper"] .map .land{fill:#1a2f57;stroke:#2c4677}
+[data-theme="paper"] .map .vis{fill:#223b68;stroke:#3a5689}
+[data-theme="paper"] .map .ksa{fill:#28467a;stroke:#5b7bb3}
+[data-theme="paper"] .wf .map,[data-theme="paper"] .pp-map .map{background:#16294d}
+
+/* الروزنامة وبكرة الصفحات وعناصر التحديد: تظليل أزرق فاتح بدل الذهبي */
+[data-theme="paper"] .cal-d.has{background:var(--tint);box-shadow:inset 0 0 0 1px var(--tint-line)}
+[data-theme="paper"] .cal-d.has:hover{background:#dbe5f3}
+[data-theme="paper"] .nwheel::before{background:#fff;box-shadow:inset 0 0 0 1px var(--tint-line)}
+[data-theme="paper"] .seg button[aria-pressed="true"],[data-theme="paper"] .pr-opt:has(input:checked){background:var(--tint)}
+[data-theme="paper"] .for-line{background:var(--tint);border-color:var(--tint-line)}
+[data-theme="paper"] .pbox mark{background:#f8dcd6;color:#8f261d}
+[data-theme="paper"] .pring-it{background:#e8dccb}
+[data-theme="paper"] .ask-tools a:hover{background:#24406f}
+
+/* سبورة المنهج: لوح كحلي بإطار ورقي */
+[data-theme="paper"] .bd-frame{background:radial-gradient(120% 90% at 30% 10%,#28467a,#1a2f57 70%);border-color:#e3d2bb;box-shadow:0 0 0 2px #cdb79a,inset 0 0 60px rgba(0,0,0,.35),0 24px 60px rgba(29,52,97,.18)}
+[data-theme="paper"] .chalk-link{color:#ffc2b7;border-bottom-color:rgba(255,194,183,.6)}
+
+/* صفحة «ملف أعمال»: نفس متغيراتها بألوان الثيم */
+[data-theme="paper"] .wf{--gold:#f2a091;--gold-d:#b02f25;--paper:var(--bg);--night:var(--dark)}
+[data-theme="paper"] .wf-hero{background-image:var(--halftone);background-size:12px 12px}
+[data-theme="paper"] .wf-hero .more,[data-theme="paper"] .wf-dark .more{color:var(--action-on-dark)}
+[data-theme="paper"] .wf-hero .wf-kicker,[data-theme="paper"] .wf-dark .wf-kicker{color:var(--gold)}
+[data-theme="paper"] .card-pf{background:var(--dark)}
+[data-theme="paper"] .card-pf:hover{background:#142748}
+[data-theme="paper"] .foot-brand img{filter:hue-rotate(190deg) saturate(.95) brightness(.6)}
