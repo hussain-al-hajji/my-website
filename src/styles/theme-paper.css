@@ -38,17 +38,11 @@
 [data-theme="paper"] .mtag{background:rgba(29,52,97,.8)}
 [data-theme="paper"] .tip{background:var(--bg)}
 
-/* الغلاف: دائرة زرقاء بنقاط نصفية وأخرى حمراء خلف الصورة، وخطوط بناء رفيعة وشبكة نقاط */
+/* الغلاف: دائرة زرقاء بنقاط نصفية وأخرى حمراء خلف الصورة */
 [data-theme="paper"] .pfig{isolation:isolate}
 [data-theme="paper"] .pfig::before,[data-theme="paper"] .pfig::after{content:"";position:absolute;z-index:-1;border-radius:50%;pointer-events:none}
 [data-theme="paper"] .pfig::before{width:64%;aspect-ratio:1;inset-inline-end:-40%;top:30%;background:radial-gradient(circle,rgba(255,255,255,.22) 1px,transparent 1.6px) 0 0/7px 7px,var(--blue-soft);opacity:.9}
 [data-theme="paper"] .pfig::after{width:52%;aspect-ratio:1;inset-inline-start:-32%;top:44%;background:radial-gradient(circle,rgba(255,255,255,.16) 1px,transparent 1.6px) 0 0/7px 7px,var(--red);opacity:.88}
-[data-theme="paper"] .ringstage{background:
-  linear-gradient(90deg,transparent calc(14% - .5px),rgba(43,85,146,.28) 14%,transparent calc(14% + .6px)) 0 0/100% 100% no-repeat,
-  linear-gradient(0deg,transparent calc(18% - .5px),rgba(43,85,146,.22) 18%,transparent calc(18% + .6px)) 0 0/100% 100% no-repeat}
-[data-theme="paper"] .ringstage::before{content:"";position:absolute;inset-inline-end:7%;top:12%;width:84px;height:56px;pointer-events:none;background:var(--dots);background-size:14px 14px}
-[data-theme="paper"] .ringstage::after{content:"";position:absolute;inset-inline-end:8%;bottom:10%;width:26px;height:26px;background:var(--red);pointer-events:none}
-
 /* المربع الأحمر الصغير: علامة العناوين الرئيسية */
 [data-theme="paper"] .page-head h1::after,[data-theme="paper"] .close h2::after{content:"";display:block;width:14px;height:14px;background:var(--red);margin:20px auto 0}
 [data-theme="paper"] .page-head .kicker,[data-theme="paper"] .wf-kicker{color:var(--blue)}
@@ -82,3 +76,27 @@
 [data-theme="paper"] .card-pf{background:var(--dark)}
 [data-theme="paper"] .card-pf:hover{background:#142748}
 [data-theme="paper"] .foot-brand img{filter:hue-rotate(190deg) saturate(.95) brightness(.6)}
+
+/* زخارف الخلفية كما في النموذج: خطوط بناء رفيعة وأقواس ودوائر مفرغة، وعلامة +، وشبكات نقاط، ومستطيلات زرقاء شفافة
+   ومظللة بنقاط، ومربع بخطوط مائلة، ومربعات صغيرة مصمتة. تجلس على أطراف الأقسام حتى لا تزاحم النص */
+:root[data-theme="paper"]{
+  --deco-a:url("../assets/theme/paper-a.svg"); --deco-b:url("../assets/theme/paper-b.svg");
+  --deco-da:url("../assets/theme/paper-dark-a.svg"); --deco-db:url("../assets/theme/paper-dark-b.svg");
+  --deco-w:min(520px,46vw);
+}
+[data-theme="paper"] .ringstage{background:var(--deco-a) left -70px top 10px/var(--deco-w) auto no-repeat,var(--deco-b) right -60px bottom -40px/calc(var(--deco-w) * .9) auto no-repeat}
+[data-theme="paper"] .page-head:not(.dark){background-image:var(--deco-a),var(--deco-b),var(--grain);background-repeat:no-repeat,no-repeat,repeat;background-position:left -120px center,right -110px top -60px,0 0;background-size:calc(var(--deco-w) * .85) auto,calc(var(--deco-w) * .75) auto,auto}
+[data-theme="paper"] .sec.alt:not(.dark){background-image:var(--deco-b),var(--grain);background-repeat:no-repeat,repeat;background-position:left -90px bottom -60px,0 0;background-size:calc(var(--deco-w) * .8) auto,auto}
+[data-theme="paper"] .sec:not(.alt):not(.dark):not(.close):not(.hero):not(.page-head){background-image:var(--deco-a),var(--grain);background-repeat:no-repeat,repeat;background-position:right -110px top -40px,0 0;background-size:calc(var(--deco-w) * .7) auto,auto}
+[data-theme="paper"] .close{background-image:var(--deco-a),var(--deco-b),var(--grain);background-repeat:no-repeat,no-repeat,repeat;background-position:right -80px center,left -90px center,0 0;background-size:calc(var(--deco-w) * .8) auto,calc(var(--deco-w) * .8) auto,auto}
+[data-theme="paper"] .dark{background-image:var(--deco-da),var(--halftone);background-repeat:no-repeat,repeat;background-position:right -100px top -60px,0 0;background-size:calc(var(--deco-w) * .85) auto,12px 12px}
+[data-theme="paper"] .dark:nth-of-type(even){background-image:var(--deco-db),var(--halftone);background-position:left -100px bottom -60px,0 0}
+[data-theme="paper"] .wf-hero{background-image:var(--deco-da),var(--halftone);background-repeat:no-repeat,repeat;background-position:right -80px top 0,0 0;background-size:calc(var(--deco-w) * .9) auto,12px 12px}
+[data-theme="paper"] .foot{background-image:var(--deco-b),var(--grain);background-repeat:no-repeat,repeat;background-position:right -60px bottom -80px,0 0;background-size:calc(var(--deco-w) * .6) auto,auto}
+[data-theme="paper"] .card-page{background-image:var(--deco-a),var(--deco-b),var(--grain);background-repeat:no-repeat,no-repeat,repeat;background-position:left -140px top 40px,right -140px bottom 40px,0 0;background-size:520px auto,520px auto,auto}
+@media (max-width:700px){
+  :root[data-theme="paper"]{--deco-w:380px}
+  [data-theme="paper"] .ringstage{background:var(--deco-a) left -250px top -120px/340px auto no-repeat}
+  [data-theme="paper"] .page-head:not(.dark){background-position:left -230px center,right -210px top -80px,0 0}
+  [data-theme="paper"] .sec:not(.alt):not(.dark):not(.close):not(.hero):not(.page-head){background-position:right -190px top -60px,0 0}
+}
