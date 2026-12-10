@@ -40,7 +40,7 @@ const HINTS = {
 export function statsPanel({ h, S, reload, setDays }) {
   const st = S.stats || (S.stats = { status: 'idle', tab: 'overview', days: 28 });
   const card = (title, ...kids) => h('section', { class: 'st-card' }, title && h('h3', {}, title), ...kids);
-  const notice = (src, r) => h('p', { class: 'st-note' }, r?.reason === 'error' ? `تعذّر الجلب من ${src === 'gsc' ? 'Search Console' : src === 'ga4' ? 'GA4' : 'Bing'} (${r.detail || 'خطأ'}). تحقق من الصلاحيات والإعدادات.` : HINTS[src]);
+  const notice = (src, r) => h('p', { class: 'st-note' }, /429/.test(r?.detail || '') ? 'تجاوزت الطلبات حصة Google المؤقتة لهذه الخاصية (429). انتظر بضع دقائق ثم اضغط «تحديث»، وتجنب التبديل السريع بين الفترات.' : r?.reason === 'error' ? `تعذّر الجلب من ${src === 'gsc' ? 'Search Console' : src === 'ga4' ? 'GA4' : 'Bing'} (${r.detail || 'خطأ'}). تحقق من الصلاحيات والإعدادات.` : HINTS[src]);
   const kpi = (label, value, sub, good) => h('div', { class: 'st-kpi' }, h('span', {}, label), h('b', {}, value), sub != null && h('small', { class: good === true ? 'up' : good === false ? 'down' : '' }, sub));
   const delta = (cur, prev, invert) => {
     if (prev == null || (!prev && !cur)) return [null, null];
@@ -83,7 +83,7 @@ export function statsPanel({ h, S, reload, setDays }) {
   const ownLong = st.days === 0 || st.days > 90 ? toMonths(ownSeries, ['v', 'pv']) : ownSeries;
   const ownSum = ownSeries.reduce((a, x) => ({ v: a.v + (x.v || 0), pv: a.pv + (x.pv || 0) }), { v: 0, pv: 0 });
   const tabs = [['overview', 'نظرة عامة'], ['visits', 'الزيارات'], ['behavior', 'سلوك الزوار'], ['blog', 'المدونة'], ['search', 'البحث'], ['links', 'الروابط الخلفية'], ['seo', 'فحص السيو']];
-  const nav = h('div', { class: 'st-tabs', role: 'tablist' }, ...tabs.map(([k, t]) => h('button', { class: 'st-tab' + (st.tab === k ? ' on' : ''), role: 'tab', 'aria-selected': String(st.tab === k), onClick: () => { st.tab = k; reload(true); } }, t)));
+  const nav = h('div', { class: 'st-tabs', role: 'tablist' }, ...tabs.map(([k, t]) => h('button', { class: 'st-tab' + (st.tab === k ? ' on' : ''), role: 'tab', 'aria-selected': String(st.tab === k), onClick: () => { st.tab = k; reload(!(k === 'blog' && !st.data?.blog)); } }, t)));
   const stamp = h('p', { class: 'cnt' }, 'آخر تحديث: ' + new Date(at).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }) + ` · الفترة: ${per}` + (gsc.ok ? ` · Search Console من ${gsc.range.start}` : '') + ' · بيانات Search Console تتأخر يومين تقريباً' + (st.days === 0 ? ' · يحتفظ Search Console بـ16 شهراً، وGA4 منذ إنشاء الخاصية، والعدّاد الخاص بآخر 400 يوم' : ''));
   const g = ga4.ok ? ga4 : null, s = gsc.ok ? gsc : null;
   const gp = g?.prev, sp = s?.prev;

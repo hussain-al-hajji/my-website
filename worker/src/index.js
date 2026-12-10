@@ -71,11 +71,12 @@ export async function handle(req, env, deps = {}) {
       await authorize(req, env, deps.auth);
       const f = deps.fetch || fetch;
       const days = periodOf(url.searchParams.get('days'));
+      const blog = url.searchParams.get('blog') === '1';
       const [own, gsc, ga4, bg] = await Promise.all([
-        statsStub(env, deps).snapshot(days === 0 ? 400 : Math.max(30, days)), settle(searchConsole(env, f, deps.now || Date.now(), days)), settle(analytics4(env, f, days)), settle(bing(env, f)),
+        statsStub(env, deps).snapshot(days === 0 ? 400 : Math.max(30, days)), settle(searchConsole(env, f, deps.now || Date.now(), days, blog)), settle(analytics4(env, f, days, blog)), settle(bing(env, f)),
       ]);
       own.total += Number(env.VISITS_BASE) || 0;
-      return reply(env, req, 200, { days, own, gsc, ga4, bing: bg, at: new Date().toISOString() });
+      return reply(env, req, 200, { days, blog, own, gsc, ga4, bing: bg, at: new Date().toISOString() });
     }
     if (url.pathname === '/api/content' && req.method === 'GET') {
       await authorize(req, env, deps.auth);

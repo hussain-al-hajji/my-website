@@ -46,7 +46,7 @@ export function monthly(series, keys) {
 }
 
 /** بيانات Search Console للفترة المختارة: إجماليات ومقارنة بالفترة السابقة، السلسلة اليومية، الاستعلامات، الصفحات، الدول، الأجهزة، وفرص التحسين */
-export async function searchConsole(env, f = fetch, now = Date.now(), days = 28) {
+export async function searchConsole(env, f = fetch, now = Date.now(), days = 28, withBlog = false) {
   if (!env.GSC_SITE) throw new Error('not-configured');
   const token = await googleToken(env, 'https://www.googleapis.com/auth/webmasters.readonly', f);
   const all = days === 0, len = all ? GSC_MAX : days;
@@ -66,9 +66,9 @@ export async function searchConsole(env, f = fetch, now = Date.now(), days = 28)
     q({ startDate: start, endDate: end, dimensions: ['country'], rowLimit: 8 }),
     q({ startDate: start, endDate: end, dimensions: ['device'] }),
     // أداء المدونة في البحث: إجماليات ومقارنة والمقالات والكلمات التي جلبتها
-    q({ startDate: start, endDate: end, ...blogF }), all ? Promise.resolve([]) : q({ startDate: pStart, endDate: pEnd, ...blogF }),
-    q({ startDate: start, endDate: end, dimensions: ['page'], rowLimit: 60, ...blogF }),
-    q({ startDate: start, endDate: end, dimensions: ['query'], rowLimit: 20, ...blogF }),
+    withBlog ? q({ startDate: start, endDate: end, ...blogF }) : [], withBlog && !all ? q({ startDate: pStart, endDate: pEnd, ...blogF }) : [],
+    withBlog ? q({ startDate: start, endDate: end, dimensions: ['page'], rowLimit: 60, ...blogF }) : [],
+    withBlog ? q({ startDate: start, endDate: end, dimensions: ['query'], rowLimit: 20, ...blogF }) : [],
   ]);
   const z = { clicks: 0, impressions: 0, ctr: 0, position: 0 };
   const pick = (r) => ({ clicks: r.clicks, impressions: r.impressions, ctr: r.ctr, position: r.position });
@@ -82,7 +82,7 @@ export async function searchConsole(env, f = fetch, now = Date.now(), days = 28)
     // فرص قريبة: كلمات يظهر فيها الموقع في الصفحة الأولى أو الثانية بنقرات قليلة، فتحسين عنوان الصفحة ووصفها قد يرفعها
     opportunities: opportunities(queries),
     pages: byPage.map((r) => row(r)), countries: byCountry.map((r) => row(r)), devices: byDevice.map((r) => row(r)),
-    blog: { totals: bTot[0] ? pick(bTot[0]) : z, prev: all ? null : (bPrev[0] ? pick(bPrev[0]) : z), pages: bPages.map((r) => row(r)).sort((a, b) => b.impressions - a.impressions), queries: bQueries.map((r) => row(r)).sort((a, b) => b.impressions - a.impressions).slice(0, 15) },
+    blog: !withBlog ? null : { totals: bTot[0] ? pick(bTot[0]) : z, prev: all ? null : (bPrev[0] ? pick(bPrev[0]) : z), pages: bPages.map((r) => row(r)).sort((a, b) => b.impressions - a.impressions), queries: bQueries.map((r) => row(r)).sort((a, b) => b.impressions - a.impressions).slice(0, 15) },
   };
 }
 export const opportunities = (queries, n = 12) => queries
@@ -107,7 +107,7 @@ export function shapeGa4(res, days) {
     landing: rows(6).map((r) => ({ k: d(r), sessions: m(r, 0), engagement: m(r, 1), bounce: m(r, 2) })),
     countries: kv(7), cities: kv(8), devices: kv(9), userType: kv(10),
     events: kv(11), searches: kv(12), downloads: kv(13), outbound: kv(14),
-    blog: shapeBlog(res, days),
+    blog: res.length > 15 ? shapeBlog(res, days) : null,
   };
 }
 
@@ -128,7 +128,7 @@ export function shapeBlog(res, days) {
 }
 
 /** بيانات GA4 للفترة المختارة: الإجماليات ومقارنتها، السلسلة اليومية، المصادر، الصفحات وصفحات الهبوط، الجغرافيا والأجهزة، وسلوك الزوار (الأحداث والبحث داخل الموقع والتنزيلات والروابط الخارجية) */
-export async function analytics4(env, f = fetch, days = 28) {
+export async function analytics4(env, f = fetch, days = 28, withBlog = false) {
   if (!env.GA4_PROPERTY_ID) throw new Error('not-configured');
   const token = await googleToken(env, 'https://www.googleapis.com/auth/analytics.readonly', f);
   // كل البيانات: من أقدم تاريخ تقبله واجهة GA4، فتعيد ما لدى الخاصية منذ إنشائها
@@ -169,12 +169,15 @@ export async function analytics4(env, f = fetch, days = 28) {
   // تُرسل التقارير على دفعات (5 تقارير لكل طلب، وهو حد batchRunReports)
   const url = `https://analyticsdata.googleapis.com/v1beta/properties/${env.GA4_PROPERTY_ID}:batchRunReports`;
   const batches = [];
-  for (let i = 0; i < reqs.length; i += 5) batches.push(reqs.slice(i, i + 5));
-  const out = await Promise.all(batches.map(async (requests) => {
+  const reqsUsed = withBlog ? reqs : reqs.slice(0, 15);
+  for (let i = 0; i < reqsUsed.length; i += 5) batches.push(reqsUsed.slice(i, i + 5));
+  // على التوالي لا بالتوازي: واجهة GA4 تحدّ الطلبات المتزامنة للخاصية الواحدة (429)، وتقارير المدونة لا تُطلب إلا عند فتح تبويبها
+  const out = [];
+  for (const requests of batches) {
     const r = await f(url, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ requests }) });
     if (!r.ok) throw new Error('ga4-' + r.status);
-    return (await r.json()).reports || [];
-  }));
+    out.push((await r.json()).reports || []);
+  }
   const res = shapeGa4(out.flat(), days);
   // الزوار الآن (آخر 30 دقيقة): يؤكد أن القياس يعمل قبل أن تكتمل التقارير اليومية
   try {

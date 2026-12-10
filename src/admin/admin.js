@@ -362,7 +362,7 @@ async function loadStats(force) {
   if (st.status === 'ok' && !force) return render();
   st.status = 'loading'; render();
   try {
-    const r = await fetch(API + '/api/stats?days=' + st.days, { headers: { Authorization: 'Bearer ' + (await S.token()) } });
+    const r = await fetch(API + '/api/stats?days=' + st.days + (st.tab === 'blog' ? '&blog=1' : ''), { headers: { Authorization: 'Bearer ' + (await S.token()) } });
     if (!r.ok) throw new Error('رمز ' + r.status);
     st.data = await r.json();
     st.audit = await fetch(B + '/seo-audit.json', { cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
