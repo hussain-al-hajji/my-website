@@ -190,3 +190,38 @@ export async function analytics4(env, f = fetch, days = 28, withBlog = false) {
   } catch { /* الزوار الآن اختياري */ }
   return res;
 }
+
+/** تقرير الكلمات المفتاحية للقراءة الآلية (لتطوير المحتوى): استعلامات Search Console وصفحاتها، وعبارات البحث داخل الموقع من GA4 */
+export async function keywordReport(env, f = fetch, now = Date.now(), days = 486) {
+  if (!env.GSC_SITE) throw new Error('not-configured');
+  const token = await googleToken(env, 'https://www.googleapis.com/auth/webmasters.readonly', f);
+  const { start, end } = ranges(now, Math.min(486, Math.max(7, days)));
+  const url = `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(env.GSC_SITE)}/searchAnalytics/query`;
+  const q = async (body) => {
+    const r = await f(url, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ startDate: start, endDate: end, ...body }) });
+    if (!r.ok) throw new Error('gsc-' + r.status);
+    return (await r.json()).rows || [];
+  };
+  const pick = (r) => ({ clicks: r.clicks, impressions: r.impressions, ctr: Math.round(r.ctr * 1e4) / 1e4, position: Math.round(r.position * 10) / 10 });
+  const [queries, pages, pairs, countries] = await Promise.all([
+    q({ dimensions: ['query'], rowLimit: 1000 }), q({ dimensions: ['page'], rowLimit: 200 }),
+    q({ dimensions: ['query', 'page'], rowLimit: 1000 }), q({ dimensions: ['country'], rowLimit: 10 }),
+  ]);
+  let siteSearch = null;
+  if (env.GA4_PROPERTY_ID) {
+    try {
+      const gt = await googleToken(env, 'https://www.googleapis.com/auth/analytics.readonly', f);
+      const r = await f(`https://analyticsdata.googleapis.com/v1beta/properties/${env.GA4_PROPERTY_ID}:runReport`, { method: 'POST', headers: { Authorization: 'Bearer ' + gt, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dateRanges: [{ startDate: '2015-08-14', endDate: 'today' }], dimensions: [{ name: 'searchTerm' }], metrics: [{ name: 'eventCount' }], dimensionFilter: { filter: { fieldName: 'eventName', inListFilter: { values: ['search', 'view_search_results'] } } }, limit: 200 }) });
+      if (r.ok) siteSearch = ((await r.json()).rows || []).map((x) => ({ k: x.dimensionValues[0].value, n: Number(x.metricValues[0].value) })).filter((x) => x.k && x.k !== '(not set)');
+    } catch { /* اختياري */ }
+  }
+  return {
+    range: { start, end },
+    queries: queries.map((r) => ({ k: r.keys[0], ...pick(r) })),
+    pages: pages.map((r) => ({ k: r.keys[0], ...pick(r) })),
+    pairs: pairs.map((r) => ({ query: r.keys[0], page: r.keys[1], ...pick(r) })),
+    countries: countries.map((r) => ({ k: r.keys[0], ...pick(r) })),
+    siteSearch,
+  };
+}

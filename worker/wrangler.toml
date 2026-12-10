@@ -15,6 +15,7 @@ GA4_PROPERTY_ID = "560269682"
 # خاصية الموقع في Search Console (نوع Domain)
 GSC_SITE = "sc-domain:hussain-al-hajji.com"
 # ALLOWED_EMAILS و ALLOWED_UIDS تُضبطان كأسرار ولا تُكتبان هنا.
+# STATS_READ_TOKEN (سر اختياري، 24 حرفاً فأكثر): يفتح /api/keywords للقراءة الآلية للكلمات المفتاحية.
 
 # عدّاد الزيارات والتحليلات الخاصة (كائن دائم واحد، لا يحتاج إنشاء موارد يدوياً)
 [[durable_objects.bindings]]

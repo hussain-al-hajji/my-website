@@ -240,6 +240,16 @@ test('GA4: التقارير تُطلب على دفعات من 5 وتُجمع ب�
   await assert.rejects(analytics4({}, f), /not-configured/);
 });
 
+test('/api/keywords: مغلق بلا سر، ويرفض الرمز الخاطئ، ويقبل الصحيح', async () => {
+  const k = (h, e) => handle(new Request('https://w.test/api/keywords', { headers: h ? { Authorization: 'Bearer ' + h } : {} }), e, { fetch: async () => new Response('{}') });
+  assert.equal((await k('x', {})).status, 404);
+  const env2 = { STATS_READ_TOKEN: 'a'.repeat(32) };
+  assert.equal((await k('', env2)).status, 401);
+  assert.equal((await k('a'.repeat(31) + 'b', env2)).status, 401);
+  assert.equal((await k('a'.repeat(33), env2)).status, 401);
+  assert.equal((await k('a'.repeat(32), env2)).status, 501);
+});
+
 // ---------- الترجمة ----------
 test('الترجمة: تتطلب دخولاً مسموحاً وتتحقق من المدخلات', async () => {
   const body = JSON.stringify({ texts: ['مرحبا'] });

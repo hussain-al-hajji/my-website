@@ -2,7 +2,7 @@ import { verifyIdToken, isAllowed, AuthError } from './auth.js';
 import { validatePublish, ValidationError, LIST_FILES, OBJECT_FILES } from './validate.js';
 import { commitFiles, readFile, sha256, canonical, deployStatus } from './github.js';
 import { Stats, BOT_RE } from './stats.js';
-import { searchConsole, analytics4, periodOf } from './google.js';
+import { searchConsole, analytics4, periodOf, keywordReport } from './google.js';
 import { bing } from './bing.js';
 import { translateTexts, TranslateError } from './translate.js';
 
@@ -64,6 +64,25 @@ export async function handle(req, env, deps = {}) {
     });
     const base = Number(env.VISITS_BASE) || 0;
     return reply(env, req, 200, { visit: visit == null ? null : visit + base, total: (total || 0) + base });
+  }
+
+  // تقرير الكلمات المفتاحية للقراءة الآلية (مساعد تطوير المحتوى): يعمل فقط إن ضُبط السر STATS_READ_TOKEN، ويُقارن بزمن ثابت
+  if (url.pathname === '/api/keywords' && req.method === 'GET') {
+    const want = String(env.STATS_READ_TOKEN || '');
+    const got = (/^Bearer (.+)$/.exec(req.headers.get('Authorization') || '') || [])[1] || '';
+    if (want.length < 24) return reply(env, req, 404, { error: 'not-found' });
+    // مقارنة بصمتي SHA-256 بزمن ثابت، فلا يكشف زمن الرد شيئاً عن السر
+    const h = async (t) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
+    const [x, y] = await Promise.all([h(got), h(want)]);
+    let diff = 0;
+    for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+    if (diff) return reply(env, req, 401, { error: 'unauthorized' });
+    try {
+      const days = Number(url.searchParams.get('days')) || 486;
+      return reply(env, req, 200, await keywordReport(env, deps.fetch || fetch, deps.now || Date.now(), days));
+    } catch (e) {
+      return reply(env, req, e.message === 'not-configured' ? 501 : 502, { error: e.message.slice(0, 40) });
+    }
   }
 
   try {
