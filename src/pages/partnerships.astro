@@ -6,7 +6,7 @@ import { href, site, getGroups } from '../lib/site.js';
 
 const groups = getGroups('partners', partners).filter((g) => !g.hidden).map((g) => ({ g: g.id, title: g.title, items: partners.filter((p) => p.group === g.id) })).filter((x) => x.items.length);
 ---
-<Base title="الشراكات" description="جهات حكومية وخاصة وغير ربحية وتعليمية عملتُ معها." active="collaborate" local={[{ label: 'الشركاء', href: '#top' }]}>
+<Base title="الشراكات" description="الجهات الحكومية والخاصة وغير الربحية والتعليمية التي عملتُ معها في تصميم البرامج التدريبية وتنفيذها وتمكين الشباب." active="collaborate" local={[{ label: 'الشركاء', href: '#top' }]}>
   <PageHead title="الشراكات." lead={`${site.stats.partners}+ جهة حكومية وخاصة وغير ربحية وتعليمية.`} />
   <section class="sec tight flush alt" id="top" style="padding-top:20px">
     <div class="wide">

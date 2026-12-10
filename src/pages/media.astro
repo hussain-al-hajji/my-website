@@ -10,7 +10,7 @@ const secs = allGroups.filter((g) => !g.hidden && !g.id.startsWith('award-')).ma
 const MEDIA_SECTION = Object.fromEntries(allGroups.map((g) => [g.id, g.title]));
 const items = media.filter((m) => secs.includes(m.section)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
 ---
-<Base title="الإعلام" description="استضافات تلفزيونية وإذاعية ومقالات وتغطيات صحفية." active="media" local={[{ label: 'الإعلام', href: '#top' }]}>
+<Base title="الإعلام" description="استضافات تلفزيونية وإذاعية ولقاءات بودكاست ومقالات وتغطيات صحفية عن برامجي ومبادراتي في تمكين الشباب والتجارة الإلكترونية." active="media" local={[{ label: 'الإعلام', href: '#top' }]}>
   <PageHead title="الإعلام." lead="استضافات وحوارات وتغطيات صحفية، وكتابة في منصات عربية." />
   <section class="sec tight flush" id="top">
     <div class="wide" data-filter-root>

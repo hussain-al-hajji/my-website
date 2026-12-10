@@ -72,7 +72,7 @@ const local = [{ label: 'عنّي', href: '#top' }, ...shown.filter((g) => !g.bl
             <tbody>
               {items.map((it) => (
                 <tr>
-                  <td class="c-logo">{it.logo ? <img src={href(it.logo)} alt="" loading="lazy" width="48" height="48"> : null}</td>
+                  <td class="c-logo">{it.logo ? <img src={href(it.logo)} alt={it.subtitle || it.title || ''} loading="lazy" width="48" height="48"> : null}</td>
                   <td data-l="الجهة" class="c-org">{it.subtitle}</td>
                   <td data-l="المسمى" class="c-title">{it.link ? <a href={it.link} rel="noopener"><b>{it.title}</b></a> : <b>{it.title}</b>}</td>
                   {items.some((x) => x.desc || x.details) && <td data-l="الوصف" class="c-desc">
@@ -97,7 +97,7 @@ const local = [{ label: 'عنّي', href: '#top' }, ...shown.filter((g) => !g.bl
               <li>
                 <span class="period">{it.period}</span>
                 <div class="tl-row">
-                  {it.logo ? <img class="tl-logo" src={href(it.logo)} alt={it.subtitle || ''} loading="lazy" width="56" height="56"> : items.some((x) => x.logo) ? <span class="tl-logo ph" /> : null}
+                  {it.logo ? <img class="tl-logo" src={href(it.logo)} alt={it.subtitle || it.title || ''} loading="lazy" width="56" height="56"> : items.some((x) => x.logo) ? <span class="tl-logo ph" /> : null}
                   <div class="tl-body">
                     {it.link
                       ? <a href={it.link} rel="noopener"><b>{it.title}</b></a>

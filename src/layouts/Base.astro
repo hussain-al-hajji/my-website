@@ -40,7 +40,8 @@ const ogSlug = slugOf(cleanPath);
 const image = imageProp || (ogSlugSet().has(ogSlug) ? '/og/' + ogSlug + '.png' : '/og/index.png');
 // شاشة الافتتاح تُعرض مرة في الجلسة، وتُفرض بإضافة ?splash إلى الرابط
 const splashInit = String.raw`(function(){try{var d=document.documentElement,f=/[?&]splash\b/.test(location.search);if(!f&&(matchMedia('(prefers-reduced-motion: reduce)').matches||sessionStorage.getItem('sp')||location.hash||scrollY>20))return;sessionStorage.setItem('sp','1');d.classList.add('sp-on');setTimeout(function(){d.classList.remove('sp-on')},7000)}catch(e){}})()`;
-const fullTitle = title ? `${title} | ${site.name}` : site.title;
+// يُحذف اسم الموقع من العنوان إن جاوز المجموع 70 حرفاً فلا يُقتطع في نتائج البحث
+const fullTitle = title ? ([...title].length + site.name.length + 3 > 70 ? title : `${title} | ${site.name}`) : site.title;
 const path = canonical ?? cleanPath;
 const ann = getAnnouncement();
 const links = contactLinks();

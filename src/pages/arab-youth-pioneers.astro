@@ -9,7 +9,7 @@ const MEDIA_SECTION = Object.fromEntries(getGroups('media', []).map((g) => [g.id
 
 const press = media.filter((m) => m.section.startsWith('award-'));
 ---
-<Base title={award.title} description={award.lead} active="honor" image={award.hero}
+<Base title={award.title} description="نلتُ درع مبادرة «رواد الشباب العربي» في مسار ريادة الأعمال ضمن 40 رائداً من 13 دولة عربية، تقديراً لإنجازاتي في تمكين الشباب بالتجارة الإلكترونية والعمل الحر." active="honor" image={award.hero}
   local={[{ label: 'القصة', href: '#story' }, { label: 'عن المبادرة', href: '#about' }, { label: 'الصور', href: '#photos' }]} cta={{ label: 'الموقع الرسمي', href: award.official }}>
   <PageHead dark title={award.title + '.'} kicker={award.edition} lead={award.lead} facts={award.facts}>
     <p style="color:var(--on-dark-2);margin-top:20px">{award.sponsor}. {award.dates}.</p>

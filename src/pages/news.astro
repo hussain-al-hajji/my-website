@@ -5,7 +5,7 @@ import { getNews, href, dateAr } from '../lib/site.js';
 const news = getNews();
 const types = [...new Set(news.map((n) => n.type))];
 ---
-<Base title="الأخبار" description="آخر الأخبار والإنجازات والاستضافات والبرامج الجديدة." active="news" local={[{ label: 'الأخبار', href: '#top' }]}>
+<Base title="الأخبار" description="آخر أخباري وإنجازاتي واستضافاتي الإعلامية والبرامج التدريبية الجديدة والمبادرات التي أشارك فيها." active="news" local={[{ label: 'الأخبار', href: '#top' }]}>
   <PageHead title="الأخبار." lead="إنجازات وبرامج جديدة واستضافات وإعلانات." />
   <section class="sec tight flush" id="top">
     <div class="wide" data-filter-root>

@@ -8,7 +8,7 @@ import { href } from '../lib/site.js';
 const tags = [...new Set(gallery.map((g) => g.tag).filter(Boolean))];
 const years = [...new Set(posters.map((p) => p.year))].sort((a, b) => b - a);
 ---
-<Base title="المعرض" description="صور من البرامج والفعاليات وإعلانات البرامج." active="gallery"
+<Base title="المعرض" description="معرض صور من البرامج التدريبية والفعاليات والمعسكرات التي قدّمتها، مع إعلانات البرامج وكرّاساتها عبر السنوات." active="gallery"
   local={[{ label: 'الصور', href: '#photos' }, { label: 'إعلانات البرامج', href: '#posters' }]}>
   <PageHead title="المعرض." lead="لقطات من المسارح والقاعات والمسرّعات، وإعلانات البرامج." />
   <section class="sec tight flush" id="photos">

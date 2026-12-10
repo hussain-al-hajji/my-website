@@ -5,7 +5,7 @@ import { courses, href } from '../lib/site.js';
 const recorded = courses.filter((c) => c.kind === 'recorded');
 const upcoming = courses.filter((c) => c.kind === 'upcoming');
 ---
-<Base title="محتوى مرئي" description="لقاءات وبودكاست ومحتوى مسجّل قدّمتُه أو شاركتُ فيه، متاح للمشاهدة." active="blog" local={[{ label: 'المشاهدات', href: '#top' }]}>
+<Base title="محتوى مرئي" description="لقاءات وحلقات بودكاست ومحتوى مرئي مسجّل قدّمتُه أو شاركتُ فيه عن التجارة الإلكترونية والعمل الحر والتطوير المهني، متاح للمشاهدة." active="blog" local={[{ label: 'المشاهدات', href: '#top' }]}>
   <PageHead title="محتوى مرئي." lead="لقاءات وبودكاست ومحتوى مسجّل قدّمتُه أو شاركتُ فيه، متاح للمشاهدة." />
   {upcoming.length > 0 && (
     <section class="sec alt tight flush" style="padding-top:60px">

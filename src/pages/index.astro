@@ -163,7 +163,7 @@ const jsonld = [
     <div class="mq mq-names mq-projects">
       <ul class="mq-track">
         {[0, 1].map((rep) => mediaStrip.map((o) => (
-          <li aria-hidden={rep ? 'true' : undefined}><a href={href('/media')} tabindex={rep ? -1 : undefined} aria-label={o.name}>{o.logo ? <img src={href(o.logo)} alt={rep ? '' : o.name} loading="lazy"> : <span dir="auto">{o.name}</span>}</a></li>
+          <li aria-hidden={rep ? 'true' : undefined}><a href={href('/media')} tabindex={rep ? -1 : undefined} aria-label={o.name}>{o.logo ? <img src={href(o.logo)} alt={o.name} loading="lazy"> : <span dir="auto">{o.name}</span>}</a></li>
         )))}
       </ul>
     </div>
@@ -316,7 +316,7 @@ const jsonld = [
       <div class="mq" aria-label="شعارات جهات تعاونتُ معها">
       <ul class="mq-track">
         {[0, 1].map((rep) => marquee.map((p) => (
-          <li aria-hidden={rep ? 'true' : undefined}><img src={href(p.logo)} alt={rep ? '' : p.name} loading="lazy"></li>
+          <li aria-hidden={rep ? 'true' : undefined}><img src={href(p.logo)} alt={p.name} loading="lazy"></li>
         )))}
       </ul>
     </div>
@@ -334,7 +334,7 @@ const jsonld = [
     <div class="mq" aria-label="شعارات جهات تعاونتُ معها">
       <ul class="mq-track">
         {[0, 1].map((rep) => marquee.map((p) => (
-          <li aria-hidden={rep ? 'true' : undefined}><img src={href(p.logo)} alt={rep ? '' : p.name} loading="lazy"></li>
+          <li aria-hidden={rep ? 'true' : undefined}><img src={href(p.logo)} alt={p.name} loading="lazy"></li>
         )))}
       </ul>
     </div>
