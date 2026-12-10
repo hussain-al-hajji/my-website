@@ -1,5 +1,16 @@
 [
   {
+    "id": "pmxi0u32rls",
+    "name": "سينومي",
+    "group": "private",
+    "country": "",
+    "logo": "/img/uploads/screenshot-2026-12-10-at-11-40-mxi0uj6n.webp",
+    "en": {
+      "name": "Cenomi"
+    },
+    "marquee": true
+  },
+  {
     "id": "pmxi0s54rul",
     "name": "الخطوط السعودية",
     "group": "private",
