@@ -11,7 +11,7 @@ GITHUB_BRANCH = "main"
 ALLOWED_ORIGIN = "https://hussain-al-hajji.com,https://hussain-al-hajji.github.io,http://localhost:4321"
 FIREBASE_PROJECT_ID = "my-website-983ed"
 # رقم خاصية Google Analytics 4 (ليس سراً؛ لا يُقرأ منه شيء دون مفتاح حساب الخدمة)
-GA4_PROPERTY_ID = "560269682"
+GA4_PROPERTY_ID = "412954055"
 # خاصية الموقع في Search Console (نوع Domain)
 GSC_SITE = "sc-domain:hussain-al-hajji.com"
 # ALLOWED_EMAILS و ALLOWED_UIDS تُضبطان كأسرار ولا تُكتبان هنا.
