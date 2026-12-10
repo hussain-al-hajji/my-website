@@ -37,7 +37,7 @@ const HINTS = {
   bing: 'غير متصل. وثّق الموقع في Bing Webmaster Tools، وأنشئ مفتاح API، وضعه سراً BING_API_KEY مع BING_SITE في الـ Worker.',
 };
 
-export function statsPanel({ h, S, reload, setDays }) {
+export function statsPanel({ h, S, reload, setDays, loadKw }) {
   const st = S.stats || (S.stats = { status: 'idle', tab: 'overview', days: 28 });
   const card = (title, ...kids) => h('section', { class: 'st-card' }, title && h('h3', {}, title), ...kids);
   const notice = (src, r) => h('p', { class: 'st-note' }, /429/.test(r?.detail || '') ? 'تجاوزت الطلبات حصة Google المؤقتة لهذه الخاصية (429). انتظر بضع دقائق ثم اضغط «تحديث»، وتجنب التبديل السريع بين الفترات.' : r?.reason === 'error' ? `تعذّر الجلب من ${src === 'gsc' ? 'Search Console' : src === 'ga4' ? 'GA4' : 'Bing'} (${r.detail || 'خطأ'}). تحقق من الصلاحيات والإعدادات.` : HINTS[src]);
@@ -82,8 +82,8 @@ export function statsPanel({ h, S, reload, setDays }) {
   const ownSeries = st.days ? own.series.slice(-st.days) : own.series;
   const ownLong = st.days === 0 || st.days > 90 ? toMonths(ownSeries, ['v', 'pv']) : ownSeries;
   const ownSum = ownSeries.reduce((a, x) => ({ v: a.v + (x.v || 0), pv: a.pv + (x.pv || 0) }), { v: 0, pv: 0 });
-  const tabs = [['overview', 'نظرة عامة'], ['visits', 'الزيارات'], ['behavior', 'سلوك الزوار'], ['blog', 'المدونة'], ['search', 'البحث'], ['links', 'الروابط الخلفية'], ['seo', 'فحص السيو']];
-  const nav = h('div', { class: 'st-tabs', role: 'tablist' }, ...tabs.map(([k, t]) => h('button', { class: 'st-tab' + (st.tab === k ? ' on' : ''), role: 'tab', 'aria-selected': String(st.tab === k), onClick: () => { st.tab = k; reload(!(k === 'blog' && !st.data?.blog)); } }, t)));
+  const tabs = [['overview', 'نظرة عامة'], ['visits', 'الزيارات'], ['behavior', 'سلوك الزوار'], ['blog', 'المدونة'], ['search', 'البحث'], ['kw', 'تقارير الكلمات'], ['links', 'الروابط الخلفية'], ['seo', 'فحص السيو']];
+  const nav = h('div', { class: 'st-tabs', role: 'tablist' }, ...tabs.map(([k, t]) => h('button', { class: 'st-tab' + (st.tab === k ? ' on' : ''), role: 'tab', 'aria-selected': String(st.tab === k), onClick: () => { st.tab = k; if (k === 'kw') loadKw(); reload(!(k === 'blog' && !st.data?.blog)); } }, t)));
   const stamp = h('p', { class: 'cnt' }, 'آخر تحديث: ' + new Date(at).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }) + ` · الفترة: ${per}` + (gsc.ok ? ` · Search Console من ${gsc.range.start}` : '') + ' · بيانات Search Console تتأخر يومين تقريباً' + (st.days === 0 ? ' · يحتفظ Search Console بـ16 شهراً، وGA4 منذ إنشاء الخاصية، والعدّاد الخاص بآخر 400 يوم' : ''));
   const g = ga4.ok ? ga4 : null, s = gsc.ok ? gsc : null;
   const gp = g?.prev, sp = s?.prev;
@@ -180,6 +180,26 @@ export function statsPanel({ h, S, reload, setDays }) {
       ] : card('Google Search Console', notice('gsc', gsc)),
       g?.searches?.length ? card('البحث داخل الموقع (GA4)', list(g.searches, (k) => k, 'عبارة البحث', 'المرات')) : null,
       card('Bing: الكلمات والظهور (آخر 28 يوماً)', bing.ok ? [h('div', { class: 'st-kpis' }, kpi('ظهور', n0(bing.totals.impressions)), kpi('نقرات', n0(bing.totals.clicks))), q(bing.queries)] : notice('bing', bing)));
+  } else if (st.tab === 'kw') {
+    const kw = st.kw || { status: 'idle' };
+    const STATUS = { proposed: 'مقترح', written: 'كُتب', skipped: 'مؤجل' };
+    const reports = kw.reports || [];
+    const topicsAll = reports.reduce((n, r) => n + (r.topics?.length || 0), 0);
+    const one = (r, i) => h('details', { class: 'kw-rep', open: i === 0 },
+      h('summary', {}, h('b', {}, new Date(r.date + 'T12:00:00').toLocaleDateString('ar-SA-u-nu-latn', { dateStyle: 'long' })), h('span', {}, `${r.topics?.length || 0} مواضيع مقترحة`)),
+      r.summary && h('p', { class: 'kw-sum' }, r.summary),
+      r.changes && h('p', { class: 'st-note' }, 'ما تغيّر: ' + r.changes),
+      r.topics?.length > 0 && h('div', {}, h('h4', {}, 'مواضيع مقترحة لمقالات جديدة'), table([
+        { t: 'العنوان المقترح', f: (x) => h('span', {}, x.title, h('small', { class: 'st-path' }, x.reason)) }, { t: 'الكلمة الرئيسية', f: (x) => x.keyword },
+        { t: 'الحقيبة', ltr: true, f: (x) => x.kit || '-' }, { t: 'الحالة', f: (x) => STATUS[x.status] || x.status }], r.topics)),
+      r.opportunities?.length > 0 && h('div', {}, h('h4', {}, 'فرص قريبة'), table([
+        { t: 'الكلمة', f: (x) => h('span', {}, x.k, x.note && h('small', { class: 'st-path' }, x.note)) }, { t: 'ظهور', num: true, f: (x) => n0(x.impressions) }, { t: 'نقرات', num: true, f: (x) => n0(x.clicks) }, { t: 'الترتيب', num: true, f: (x) => dec1(x.position) }], r.opportunities)),
+      r.uncovered?.length > 0 && h('p', { class: 'st-note' }, 'كلمات بلا مقال مخصص: ' + r.uncovered.join('، ')));
+    body = kw.status === 'loading' || kw.status === 'idle' ? card('تقارير الكلمات المفتاحية', h('p', { class: 'boot' }, 'جارٍ جلب التقارير…'))
+      : kw.status === 'err' ? card('تقارير الكلمات المفتاحية', h('p', { class: 'st-note' }, `تعذّر جلب التقارير (${kw.err}). تأكد من نشر آخر نسخة من الـ Worker.`))
+        : h('div', {}, card('تقارير الكلمات المفتاحية الدورية', h('div', { class: 'st-kpis' }, kpi('عدد التقارير', n0(reports.length)), kpi('مواضيع اقتُرحت', n0(topicsAll)), kpi('آخر تقرير', reports[0]?.date || '-')),
+          h('p', { class: 'st-note' }, 'تُضاف التقارير تلقائياً كل أسبوع من تحليل بيانات Search Console لمجال الموقع، وتتراكم هنا الأحدث أولاً.')),
+          reports.length ? card('', ...reports.map(one)) : card('', h('p', { class: 'st-note' }, 'لا تقارير بعد. يظهر أول تقرير بعد أول تشغيل للمهمة الأسبوعية.')));
   } else if (st.tab === 'links') {
     body = bing.ok ? h('div', {},
       card('الروابط الواردة (Bing Webmaster)', h('div', { class: 'st-kpis' }, kpi('إجمالي الروابط الواردة', n0(bing.links.total)), kpi('صفحات مرتبط بها', n0(bing.links.pages.length))),
