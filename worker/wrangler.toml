@@ -26,7 +26,7 @@ tag = "v1"
 new_sqlite_classes = ["Stats"]
 
 # ربط مصادر البيانات (غير سرية). الأسرار GOOGLE_SA_JSON (أو بديله GOOGLE_OAUTH_JSON) و BING_API_KEY تُضاف بـ wrangler secret put
-# BING_SITE = "https://hussain-al-hajji.com/"
+BING_SITE = "https://hussain-al-hajji.com/"
 # VISITS_BASE = "0"                                # رقم يُضاف إلى العدّاد إن أردت البدء من رقم سابق
 
 # الترجمة التلقائية في لوحة التحكم: Workers AI بلا أسرار. وللجودة الأعلى يمكن إضافة سرّ ANTHROPIC_API_KEY (wrangler secret put) فيُستخدم Claude تلقائياً.
