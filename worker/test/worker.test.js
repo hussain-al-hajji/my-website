@@ -180,6 +180,10 @@ test('رمز حساب خدمة Google يُوقَّع ويُطلب', async () => 
   assert.match(sent.u, /oauth2\.googleapis\.com\/token/);
   assert.match(sent.body, /grant_type=urn/);
   await assert.rejects(googleToken({}, 's', f), /not-configured/);
+  let oauthBody;
+  const fo = async (u, o) => { oauthBody = String(o.body); return new Response(JSON.stringify({ access_token: 'tok2' })); };
+  assert.equal(await googleToken({ GOOGLE_OAUTH_JSON: JSON.stringify({ client_id: 'c', client_secret: 's', refresh_token: 'r' }), GOOGLE_SA_JSON: 'ignored' }, 'x', fo), 'tok2');
+  assert.match(oauthBody, /grant_type=refresh_token/); assert.match(oauthBody, /refresh_token=r/);
   const r = ranges(Date.UTC(2026, 5, 29));
   assert.equal(r.end, '2026-06-28'); assert.equal(r.start, '2026-06-01');
 });

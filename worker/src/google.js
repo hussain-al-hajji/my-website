@@ -2,7 +2,17 @@
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const enc = (s) => new TextEncoder().encode(s);
 
+// بديل عن حساب الخدمة: صلاحية حساب Google لصاحب الموقع نفسه عبر رمز تحديث OAuth (سر GOOGLE_OAUTH_JSON فيه client_id وclient_secret وrefresh_token).
+// يُقدَّم على حساب الخدمة إن وُجد، فيقرأ Analytics وSearch Console بالصلاحيات التي يملكها صاحب الموقع أصلاً.
+async function oauthToken(env, f) {
+  const o = JSON.parse(env.GOOGLE_OAUTH_JSON);
+  const r = await f('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'refresh_token', client_id: o.client_id, client_secret: o.client_secret, refresh_token: o.refresh_token }) });
+  if (!r.ok) throw new Error('google-oauth');
+  return (await r.json()).access_token;
+}
+
 export async function googleToken(env, scope, f = fetch) {
+  if (env.GOOGLE_OAUTH_JSON) return oauthToken(env, f);
   if (!env.GOOGLE_SA_JSON) throw new Error('not-configured');
   const sa = JSON.parse(env.GOOGLE_SA_JSON);
   const now = Math.floor(Date.now() / 1000);

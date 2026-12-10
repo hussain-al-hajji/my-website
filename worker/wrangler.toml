@@ -25,7 +25,7 @@ class_name = "Stats"
 tag = "v1"
 new_sqlite_classes = ["Stats"]
 
-# ربط مصادر البيانات (غير سرية). الأسرار GOOGLE_SA_JSON و BING_API_KEY تُضاف بـ wrangler secret put
+# ربط مصادر البيانات (غير سرية). الأسرار GOOGLE_SA_JSON (أو بديله GOOGLE_OAUTH_JSON) و BING_API_KEY تُضاف بـ wrangler secret put
 # BING_SITE = "https://hussain-al-hajji.com/"
 # VISITS_BASE = "0"                                # رقم يُضاف إلى العدّاد إن أردت البدء من رقم سابق
 
