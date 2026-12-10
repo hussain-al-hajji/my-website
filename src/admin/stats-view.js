@@ -82,7 +82,7 @@ export function statsPanel({ h, S, reload, setDays }) {
   const ownSeries = st.days ? own.series.slice(-st.days) : own.series;
   const ownLong = st.days === 0 || st.days > 90 ? toMonths(ownSeries, ['v', 'pv']) : ownSeries;
   const ownSum = ownSeries.reduce((a, x) => ({ v: a.v + (x.v || 0), pv: a.pv + (x.pv || 0) }), { v: 0, pv: 0 });
-  const tabs = [['overview', 'نظرة عامة'], ['visits', 'الزيارات'], ['behavior', 'سلوك الزوار'], ['search', 'البحث'], ['links', 'الروابط الخلفية'], ['seo', 'فحص السيو']];
+  const tabs = [['overview', 'نظرة عامة'], ['visits', 'الزيارات'], ['behavior', 'سلوك الزوار'], ['blog', 'المدونة'], ['search', 'البحث'], ['links', 'الروابط الخلفية'], ['seo', 'فحص السيو']];
   const nav = h('div', { class: 'st-tabs', role: 'tablist' }, ...tabs.map(([k, t]) => h('button', { class: 'st-tab' + (st.tab === k ? ' on' : ''), role: 'tab', 'aria-selected': String(st.tab === k), onClick: () => { st.tab = k; reload(true); } }, t)));
   const stamp = h('p', { class: 'cnt' }, 'آخر تحديث: ' + new Date(at).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }) + ` · الفترة: ${per}` + (gsc.ok ? ` · Search Console من ${gsc.range.start}` : '') + ' · بيانات Search Console تتأخر يومين تقريباً' + (st.days === 0 ? ' · يحتفظ Search Console بـ16 شهراً، وGA4 منذ إنشاء الخاصية، والعدّاد الخاص بآخر 400 يوم' : ''));
   const g = ga4.ok ? ga4 : null, s = gsc.ok ? gsc : null;
@@ -138,6 +138,31 @@ export function statsPanel({ h, S, reload, setDays }) {
         card('الملفات المنزّلة', list(g.downloads, (k) => k, 'الملف', 'التنزيلات')),
         card('روابط خارجية نقر عليها الزوار', list(g.outbound, (k) => k, 'الموقع', 'النقرات'))))
       : card('سلوك الزوار', notice('ga4', ga4), h('p', { class: 'st-note' }, 'هذا القسم يعتمد على Google Analytics: الصفحات الأكثر تصفحاً ومدة البقاء وصفحات الدخول والبحث داخل الموقع والتنزيلات والنقرات.'));
+  } else if (st.tab === 'blog') {
+    const gb = g?.blog, sb = s?.blog, pb = gb?.prev, ps = sb?.prev;
+    // دمج أداء كل مقال: GA4 (المشاهدات والوقت والقراءة) مع Search Console (الظهور والنقرات والترتيب) عبر مسار المقال
+    const sMap = Object.fromEntries((sb?.pages || []).map((r) => [shortUrl(r.k).replace(/\/$/, ''), r]));
+    const arts = (gb?.articles || []).map((a) => ({ ...a, s: sMap[a.k.replace(/\/$/, '')] }));
+    const noGa = !gb ? notice('ga4', ga4) : null;
+    body = h('div', {},
+      card(`أداء المدونة (${per})`, gb ? [h('div', { class: 'st-kpis' },
+        kd('مشاهدات المقالات', n0(gb.totals.views), gb.totals.views, pb?.views), kd('قرّاء المدونة', n0(gb.totals.users), gb.totals.users, pb?.users),
+        kd('متوسط وقت القراءة', dur(gb.totals.time), gb.totals.time, pb?.time), kd('جلسات المدونة', n0(gb.totals.sessions), gb.totals.sessions, pb?.sessions),
+        sb && kd('نقرات البحث للمدونة', n0(sb.totals.clicks), sb.totals.clicks, ps?.clicks), sb && kd('ظهور المدونة في البحث', n0(sb.totals.impressions), sb.totals.impressions, ps?.impressions)),
+        bars(gb.series, 'views', 'مشاهدات المدونة في الفترة'),
+        h('p', { class: 'st-note' }, 'المشاهدات والقراءة من Google Analytics، والظهور والنقرات من Search Console. «نسبة القراءة» هي نسبة المشاهدات التي وصل أصحابها إلى آخر المقال تقريباً.')] : [noGa]),
+      card('أداء كل مقال', arts.length ? table([
+        { t: 'المقال', f: (r) => h('span', {}, r.title || r.k, h('small', { class: 'st-path', dir: 'ltr' }, r.k)) },
+        { t: 'مشاهدات', num: true, f: (r) => n0(r.views) }, { t: 'قرّاء', num: true, f: (r) => n0(r.users) },
+        { t: 'وقت القراءة', num: true, f: (r) => dur(r.time) }, { t: 'نسبة القراءة', num: true, f: (r) => pct(r.read) },
+        { t: 'ظهور في البحث', num: true, f: (r) => (r.s ? n0(r.s.impressions) : '—') }, { t: 'نقرات', num: true, f: (r) => (r.s ? n0(r.s.clicks) : '—') },
+        { t: 'الترتيب', num: true, f: (r) => (r.s ? dec1(r.s.position) : '—') }], arts) : h('p', { class: 'st-note' }, 'لا بيانات للمقالات في هذه الفترة بعد.')),
+      h('div', { class: 'st-grid' },
+        card('كيف يصل القرّاء إلى المدونة؟', gb ? list(gb.channels, (k) => CHAN[k] || k, 'القناة', 'جلسات') : noGa),
+        card('كلمات البحث التي جلبت قرّاء للمدونة', sb ? table([{ t: 'الكلمة', f: (r) => r.k }, { t: 'ظهور', num: true, f: (r) => n0(r.impressions) }, { t: 'نقرات', num: true, f: (r) => n0(r.clicks) }, { t: 'الترتيب', num: true, f: (r) => dec1(r.position) }], sb.queries, 'لا كلمات بعد.') : notice('gsc', gsc))),
+      sb ? card('مقالات تحتاج تحسيناً', table([{ t: 'المقال', ltr: true, f: (r) => shortUrl(r.k) }, { t: 'ظهور', num: true, f: (r) => n0(r.impressions) }, { t: 'نقرات', num: true, f: (r) => n0(r.clicks) }, { t: 'نسبة النقر', num: true, f: (r) => pct(r.ctr) }, { t: 'الترتيب', num: true, f: (r) => dec1(r.position) }],
+        sb.pages.filter((r) => r.impressions >= 5 && r.ctr < 0.05 && r.position <= 20).slice(0, 8), 'لا مقالات بهذه الحالة الآن.'),
+        h('p', { class: 'st-note' }, 'مقالات تظهر في البحث بين المركز الأول والعشرين بنسبة نقر منخفضة: حسّن عنوان البحث والوصف من نموذج المقال في لوحة التحكم.')) : null);
   } else if (st.tab === 'search') {
     const q = (rows, empty) => table([{ t: 'الكلمة', f: (r) => r.k }, { t: 'نقرات', num: true, f: (r) => n0(r.clicks) }, { t: 'ظهور', num: true, f: (r) => n0(r.impressions) }, { t: 'نسبة النقر', num: true, f: (r) => pct(r.ctr ?? (r.impressions ? r.clicks / r.impressions : 0)) }, { t: 'الترتيب', num: true, f: (r) => dec1(r.position) }], rows, empty);
     body = h('div', {},

@@ -57,14 +57,21 @@ export async function searchConsole(env, f = fetch, now = Date.now(), days = 28)
     if (!r.ok) throw new Error('gsc-' + r.status);
     return (await r.json()).rows || [];
   };
-  const [tot, prev, byDate, byQuery, byPage, byCountry, byDevice] = await Promise.all([
+  const blogF = { dimensionFilterGroups: [{ filters: [{ dimension: 'page', operator: 'contains', expression: '/blog/' }] }] };
+  const [tot, prev, byDate, byQuery, byPage, byCountry, byDevice, bTot, bPrev, bPages, bQueries] = await Promise.all([
     q({ startDate: start, endDate: end }), all ? Promise.resolve([]) : q({ startDate: pStart, endDate: pEnd }),
     q({ startDate: start, endDate: end, dimensions: ['date'] }),
     q({ startDate: start, endDate: end, dimensions: ['query'], rowLimit: 250 }),
     q({ startDate: start, endDate: end, dimensions: ['page'], rowLimit: 15 }),
     q({ startDate: start, endDate: end, dimensions: ['country'], rowLimit: 8 }),
     q({ startDate: start, endDate: end, dimensions: ['device'] }),
+    // أداء المدونة في البحث: إجماليات ومقارنة والمقالات والكلمات التي جلبتها
+    q({ startDate: start, endDate: end, ...blogF }), all ? Promise.resolve([]) : q({ startDate: pStart, endDate: pEnd, ...blogF }),
+    q({ startDate: start, endDate: end, dimensions: ['page'], rowLimit: 60, ...blogF }),
+    q({ startDate: start, endDate: end, dimensions: ['query'], rowLimit: 20, ...blogF }),
   ]);
+  const z = { clicks: 0, impressions: 0, ctr: 0, position: 0 };
+  const pick = (r) => ({ clicks: r.clicks, impressions: r.impressions, ctr: r.ctr, position: r.position });
   const t = tot[0] || { clicks: 0, impressions: 0, ctr: 0, position: 0 }, p = prev[0] || { clicks: 0, impressions: 0, ctr: 0, position: 0 };
   const queries = byQuery.map((r) => row(r));
   return {
@@ -75,6 +82,7 @@ export async function searchConsole(env, f = fetch, now = Date.now(), days = 28)
     // فرص قريبة: كلمات يظهر فيها الموقع في الصفحة الأولى أو الثانية بنقرات قليلة، فتحسين عنوان الصفحة ووصفها قد يرفعها
     opportunities: opportunities(queries),
     pages: byPage.map((r) => row(r)), countries: byCountry.map((r) => row(r)), devices: byDevice.map((r) => row(r)),
+    blog: { totals: bTot[0] ? pick(bTot[0]) : z, prev: all ? null : (bPrev[0] ? pick(bPrev[0]) : z), pages: bPages.map((r) => row(r)).sort((a, b) => b.impressions - a.impressions), queries: bQueries.map((r) => row(r)).sort((a, b) => b.impressions - a.impressions).slice(0, 15) },
   };
 }
 export const opportunities = (queries, n = 12) => queries
@@ -99,6 +107,23 @@ export function shapeGa4(res, days) {
     landing: rows(6).map((r) => ({ k: d(r), sessions: m(r, 0), engagement: m(r, 1), bounce: m(r, 2) })),
     countries: kv(7), cities: kv(8), devices: kv(9), userType: kv(10),
     events: kv(11), searches: kv(12), downloads: kv(13), outbound: kv(14),
+    blog: shapeBlog(res, days),
+  };
+}
+
+/** تقارير المدونة من GA4 (من الفهرس 15 فصاعداً): إجماليات ومقارنة ومقالات ومرات التمرير وقنوات الدخول وسلسلة المشاهدات */
+export function shapeBlog(res, days) {
+  const rows = (i) => res[i]?.rows || [];
+  const m = (r, i) => Number(r?.metricValues?.[i]?.value || 0);
+  const d = (r, i = 0) => r?.dimensionValues?.[i]?.value || '';
+  const tot = (r) => ({ views: m(r, 0), users: m(r, 1), time: m(r, 0) ? m(r, 2) / m(r, 0) : 0, sessions: m(r, 3) });
+  const scroll = Object.fromEntries(rows(18).map((r) => [d(r), m(r, 0)]));
+  const ymd = (s) => (s.length === 6 ? `${s.slice(0, 4)}-${s.slice(4, 6)}` : `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`);
+  return {
+    totals: tot(rows(15)[0]), prev: days === 0 ? null : (rows(16)[0] ? tot(rows(16)[0]) : null),
+    articles: rows(17).filter((r) => d(r) !== '/blog/' && d(r) !== '/blog').map((r) => ({ k: d(r), title: d(r, 1), views: m(r, 0), users: m(r, 1), time: m(r, 0) ? m(r, 2) / m(r, 0) : 0, read: m(r, 0) ? Math.min(1, (scroll[d(r)] || 0) / m(r, 0)) : 0 })),
+    channels: rows(19).map((r) => ({ k: d(r), n: m(r, 0) })).filter((x) => x.k),
+    series: rows(20).map((r) => ({ d: ymd(d(r)), views: m(r, 0), users: m(r, 1) })).sort((a, b) => a.d.localeCompare(b.d)),
   };
 }
 
@@ -114,6 +139,7 @@ export async function analytics4(env, f = fetch, days = 28) {
   const met = (...n) => n.map((name) => ({ name }));
   const dim = (...n) => n.map((name) => ({ name }));
   const by = (metricName) => [{ metric: { metricName }, desc: true }];
+  const pf = { filter: { fieldName: 'pagePath', stringFilter: { matchType: 'BEGINS_WITH', value: '/blog/' } } };
   const ev = (names) => ({ filter: { fieldName: 'eventName', inListFilter: { values: names } } });
   const TOT = met('sessions', 'totalUsers', 'newUsers', 'screenPageViews', 'averageSessionDuration', 'engagementRate', 'engagedSessions', 'eventCount');
   const reqs = [
@@ -132,6 +158,13 @@ export async function analytics4(env, f = fetch, days = 28) {
     { dateRanges: cur, dimensions: dim('searchTerm'), metrics: met('eventCount'), dimensionFilter: ev(['search', 'view_search_results']), limit: 20, orderBys: by('eventCount') },
     { dateRanges: cur, dimensions: dim('fileName'), metrics: met('eventCount'), dimensionFilter: ev(['file_download']), limit: 12, orderBys: by('eventCount') },
     { dateRanges: cur, dimensions: dim('linkDomain'), metrics: met('eventCount'), dimensionFilter: ev(['click']), limit: 12, orderBys: by('eventCount') },
+    // أداء المدونة (كل صفحة مسارها /blog/): إجماليات وسابقتها، والمقالات، ومرات التمرير حتى نهاية المقال، والقنوات، والسلسلة
+    { dateRanges: cur, metrics: met('screenPageViews', 'activeUsers', 'userEngagementDuration', 'sessions'), dimensionFilter: pf },
+    { dateRanges: prev, metrics: met('screenPageViews', 'activeUsers', 'userEngagementDuration', 'sessions'), dimensionFilter: pf },
+    { dateRanges: cur, dimensions: dim('pagePath', 'pageTitle'), metrics: met('screenPageViews', 'activeUsers', 'userEngagementDuration'), dimensionFilter: pf, limit: 60, orderBys: by('screenPageViews') },
+    { dateRanges: cur, dimensions: dim('pagePath'), metrics: met('eventCount'), dimensionFilter: { andGroup: { expressions: [pf, ev(['scroll'])] } }, limit: 60, orderBys: by('eventCount') },
+    { dateRanges: cur, dimensions: dim('sessionDefaultChannelGroup'), metrics: met('sessions'), dimensionFilter: { filter: { fieldName: 'landingPage', stringFilter: { matchType: 'BEGINS_WITH', value: '/blog/' } } }, limit: 8, orderBys: by('sessions') },
+    { dateRanges: cur, dimensions: dim(long ? 'yearMonth' : 'date'), metrics: met('screenPageViews', 'activeUsers'), dimensionFilter: pf, limit: 400 },
   ];
   // تُرسل التقارير على دفعات (5 تقارير لكل طلب، وهو حد batchRunReports)
   const url = `https://analyticsdata.googleapis.com/v1beta/properties/${env.GA4_PROPERTY_ID}:batchRunReports`;
