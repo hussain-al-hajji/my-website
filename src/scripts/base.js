@@ -98,6 +98,12 @@ function search(open) {
 }
 $$('[data-search-open]').forEach((b) => b.addEventListener('click', () => search(true)));
 sq?.addEventListener('input', run);
+// قياس البحث داخل الموقع في Google Analytics: تُرسل العبارة بعد توقف الكتابة (حدث search المعتمد، يظهر في تبويب الإحصاءات)
+let sT = 0, sLast = '';
+sq?.addEventListener('input', () => {
+  clearTimeout(sT);
+  sT = setTimeout(() => { const t = sq.value.trim().slice(0, 100); if (t.length >= 2 && t !== sLast) { sLast = t; track('search', { search_term: t, results: results.length }); } }, 1500);
+});
 sov?.addEventListener('click', (e) => { if (e.target === sov) search(false); });
 sq?.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -269,3 +275,12 @@ $$('[data-share]').forEach((b) => b.addEventListener('click', async () => {
   const d = { title: document.title, url: location.href };
   if (navigator.share) { try { await navigator.share(d); } catch {} } else { try { await navigator.clipboard.writeText(d.url); b.textContent = 'تم نسخ الرابط'; } catch {} }
 }));
+
+// أحداث مخصصة: أي عنصر يحمل data-ev يُرسل حدثاً باسمه عند النقر، ومعه خصائص data-ev-*
+export function track(name, params = {}) { try { if (typeof window.gtag === 'function') window.gtag('event', name, params); } catch { /* القياس غير مفعّل */ } }
+document.addEventListener('click', (e) => {
+  const el = e.target.closest?.('[data-ev]'); if (!el) return;
+  const params = {};
+  for (const [k, v] of Object.entries(el.dataset)) if (k.startsWith('ev') && k.length > 2) params[k.slice(2).replace(/^./, (c) => c.toLowerCase()).replace(/[A-Z]/g, (c) => '_' + c.toLowerCase())] = v;
+  track(el.dataset.ev, params);
+}, { capture: true });

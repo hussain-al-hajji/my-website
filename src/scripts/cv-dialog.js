@@ -48,6 +48,7 @@ if (dlg && typeof dlg.showModal === 'function') {
       const url = URL.createObjectURL(new Blob([await build(ids, go.dataset.cvGo === 'short', lang())], { type: 'application/pdf' }));
       const a = Object.assign(document.createElement('a'), { href: url, download: `hussain-al-hajji-cv${lang() === 'en' ? '-en' : ''}${go.dataset.cvGo === 'short' ? '-short' : ''}.pdf` });
       document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+      try { window.gtag?.('event', 'cv_download', { language: lang(), version: go.dataset.cvGo === 'short' ? 'short' : 'full' }); } catch { /* القياس غير مفعّل */ }
       dlg.close();
     } catch (err) {
       console.error(err); try { sessionStorage.setItem('cvErr', String(err && err.message || err)); } catch { /* تجاهل */ }

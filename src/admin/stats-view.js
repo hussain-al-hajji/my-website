@@ -1,9 +1,22 @@
-// شاشة «مؤشرات الموقع» في لوحة التحكم: زيارات (عدّاد خاص وGA4)، بحث (Search Console وBing)، روابط خلفية (Bing)، وفحص سيو للصفحات.
+// شاشة «الإحصاءات» في لوحة التحكم: زيارات (عدّاد خاص وGA4)، سلوك الزوار والتصفح (GA4)، البحث (Search Console وBing)،
+// روابط خلفية (Bing)، وفحص سيو للصفحات. الفترة قابلة للاختيار حتى «كل البيانات» التاريخية المتاحة.
 const n0 = (v) => Number(v || 0).toLocaleString('en-US');
 const pct = (v) => (Number(v || 0) * 100).toFixed(1) + '%';
 const dec1 = (v) => Number(v || 0).toFixed(1);
+const dur = (s) => { s = Math.round(Number(s || 0)); return s >= 60 ? `${Math.floor(s / 60)} د ${s % 60} ث` : `${s} ث`; };
 const KIND = { direct: 'مباشر', search: 'محركات البحث', social: 'تواصل اجتماعي', referral: 'مواقع محيلة', campaign: 'حملات' };
-const DEV = { mobile: 'جوال', tablet: 'لوحي', desktop: 'حاسوب', MOBILE: 'جوال', TABLET: 'لوحي', DESKTOP: 'حاسوب' };
+const DEV = { mobile: 'جوال', tablet: 'لوحي', desktop: 'حاسوب', MOBILE: 'جوال', TABLET: 'لوحي', DESKTOP: 'حاسوب', smart_tv: 'تلفاز' };
+const UTYPE = { new: 'زوار جدد', returning: 'زوار عائدون' };
+const CHAN = { 'Organic Search': 'بحث عضوي', Direct: 'مباشر', 'Organic Social': 'تواصل اجتماعي', Referral: 'إحالة', Email: 'بريد', 'Paid Search': 'بحث مدفوع', 'Organic Video': 'فيديو', Unassigned: 'غير مصنّف' };
+// أسماء الأحداث: التلقائية في GA4، والمخصصة التي يرسلها الموقع
+const EVENT = {
+  page_view: 'مشاهدة صفحة', session_start: 'بدء جلسة', first_visit: 'أول زيارة', user_engagement: 'تفاعل', scroll: 'تمرير لآخر الصفحة',
+  click: 'نقرة على رابط خارجي', file_download: 'تنزيل ملف', search: 'بحث داخل الموقع', view_search_results: 'عرض نتائج بحث', form_start: 'بدء تعبئة نموذج',
+  form_submit: 'إرسال نموذج', video_start: 'تشغيل فيديو', video_progress: 'متابعة فيديو', video_complete: 'إكمال فيديو',
+  ask_ai: 'سؤال الذكاء الاصطناعي عني', cv_download: 'تنزيل السيرة الذاتية', portfolio_download: 'تنزيل البورتفوليو', generate_lead: 'طلب تواصل', contact_click: 'نقرة تواصل',
+};
+const PERIODS = [[7, '7 أيام'], [28, '28 يوماً'], [90, '90 يوماً'], [365, 'سنة'], [0, 'كل البيانات']];
+const perLabel = (d) => (d === 0 ? 'كل البيانات المتاحة' : d === 365 ? 'آخر سنة' : `آخر ${d} ${d === 7 ? 'أيام' : 'يوماً'}`);
 let regionNames = null;
 const country = (c) => {
   if (!c || c === 'XX') return 'غير معروف';
@@ -11,15 +24,21 @@ const country = (c) => {
 };
 const countryAny = (c) => (/^[A-Za-z]{2}$/.test(c) ? country(c) : /^[A-Za-z]{3}$/.test(c) ? c.toUpperCase() : c);
 const shortUrl = (u) => String(u || '').replace(/^https?:\/\/(www\.)?hussain-al-hajji\.com/, '') || '/';
+// تجميع سلسلة يومية إلى شهور (للعدّاد الخاص في الفترات الطويلة)
+const toMonths = (series, keys) => {
+  const m = new Map();
+  series.forEach((x) => { const k = x.d.slice(0, 7); const o = m.get(k) || { d: k, ...Object.fromEntries(keys.map((q) => [q, 0])) }; keys.forEach((q) => { o[q] += x[q] || 0; }); m.set(k, o); });
+  return [...m.values()];
+};
 
 const HINTS = {
-  gsc: 'غير متصل. اربط Search Console: أنشئ حساب خدمة، وأضف بريده مستخدماً بصلاحية «عرض» في الخاصية، ثم ضع مفتاحه سراً GOOGLE_SA_JSON وقيمة GSC_SITE في الـ Worker.',
-  ga4: 'غير متصل. فعّل واجهة Analytics Data، وأضف بريد حساب الخدمة مشاهداً في خاصية GA4، وضع GA4_PROPERTY_ID في الـ Worker، ومعرّف القياس (G-…) في «الصفحة الرئيسية» بالوحة.',
+  gsc: 'غير متصل. اربط Search Console: أنشئ حساب خدمة في Google Cloud، وأضف بريده مستخدماً في خاصية الموقع بـ Search Console، ثم ضع مفتاحه سراً GOOGLE_SA_JSON وقيمة GSC_SITE في الـ Worker.',
+  ga4: 'غير متصل. فعّل واجهة Google Analytics Data API، وأضف بريد حساب الخدمة «مشاهداً» في خاصية GA4، وضع GA4_PROPERTY_ID في الـ Worker، ومعرّف القياس (G-…) في «الصفحة الرئيسية» باللوحة.',
   bing: 'غير متصل. وثّق الموقع في Bing Webmaster Tools، وأنشئ مفتاح API، وضعه سراً BING_API_KEY مع BING_SITE في الـ Worker.',
 };
 
-export function statsPanel({ h, S, reload }) {
-  const st = S.stats || (S.stats = { status: 'idle', tab: 'overview' });
+export function statsPanel({ h, S, reload, setDays }) {
+  const st = S.stats || (S.stats = { status: 'idle', tab: 'overview', days: 28 });
   const card = (title, ...kids) => h('section', { class: 'st-card' }, title && h('h3', {}, title), ...kids);
   const notice = (src, r) => h('p', { class: 'st-note' }, r?.reason === 'error' ? `تعذّر الجلب من ${src === 'gsc' ? 'Search Console' : src === 'ga4' ? 'GA4' : 'Bing'} (${r.detail || 'خطأ'}). تحقق من الصلاحيات والإعدادات.` : HINTS[src]);
   const kpi = (label, value, sub, good) => h('div', { class: 'st-kpi' }, h('span', {}, label), h('b', {}, value), sub != null && h('small', { class: good === true ? 'up' : good === false ? 'down' : '' }, sub));
@@ -29,74 +48,110 @@ export function statsPanel({ h, S, reload }) {
     const txt = invert ? (d === 0 ? 'دون تغيّر' : (d > 0 ? '▲ ' : '▼ ') + dec1(Math.abs(d))) : (d === 0 ? 'دون تغيّر' : (d > 0 ? '▲ ' : '▼ ') + Math.abs(Math.round(rel * 100)) + '%');
     return [txt + ' عن الفترة السابقة', d === 0 ? null : d > 0];
   };
+  const kd = (label, value, cur, prev, invert) => { const [t, g] = delta(cur, prev, invert); return kpi(label, value, t, g); };
   const table = (cols, rows, empty = 'لا بيانات بعد.') => rows?.length
     ? h('div', { class: 'st-tbl' }, h('table', {}, h('thead', {}, h('tr', {}, ...cols.map((c) => h('th', { class: c.num ? 'num' : '' }, c.t)))),
       h('tbody', {}, ...rows.map((r) => h('tr', {}, ...cols.map((c) => h('td', { class: c.num ? 'num' : '', dir: c.ltr ? 'ltr' : null }, c.f(r))))))))
     : h('p', { class: 'st-note' }, empty);
   const bars = (series, key, label) => {
-    const max = Math.max(1, ...series.map((x) => x[key])), W = 600, H = 120, bw = W / series.length;
+    if (!series?.length) return h('p', { class: 'st-note' }, 'لا بيانات في هذه الفترة.');
+    const max = Math.max(1, ...series.map((x) => x[key] || 0)), W = 600, H = 120, bw = W / series.length;
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H + 18}`); svg.setAttribute('class', 'st-chart'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', label);
     series.forEach((x, i) => {
-      const r = document.createElementNS(NS, 'rect'), hh = Math.max(x[key] ? 2 : 0, (x[key] / max) * H);
-      r.setAttribute('x', W - (i + 1) * bw + 1.5); r.setAttribute('y', H - hh); r.setAttribute('width', bw - 3); r.setAttribute('height', hh); r.setAttribute('rx', 2);
-      const t = document.createElementNS(NS, 'title'); t.textContent = `${x.d}: ${n0(x[key])}`; r.append(t); svg.append(r);
+      const r = document.createElementNS(NS, 'rect'), v = x[key] || 0, hh = Math.max(v ? 2 : 0, (v / max) * H);
+      r.setAttribute('x', W - (i + 1) * bw + Math.min(1.5, bw * 0.15)); r.setAttribute('y', H - hh); r.setAttribute('width', Math.max(0.6, bw - Math.min(3, bw * 0.3))); r.setAttribute('height', hh); r.setAttribute('rx', Math.min(2, bw / 4));
+      const t = document.createElementNS(NS, 'title'); t.textContent = `${x.d}: ${n0(v)}`; r.append(t); svg.append(r);
     });
-    [0, series.length - 1].forEach((i) => { const t = document.createElementNS(NS, 'text'); t.setAttribute('x', i === 0 ? W - 2 : 2); t.setAttribute('y', H + 14); t.setAttribute('text-anchor', i === 0 ? 'start' : 'end'); t.textContent = series[i].d.slice(5); svg.append(t); });
+    const lab = (d) => (d.length > 7 ? d.slice(5) : d);
+    [0, series.length - 1].forEach((i) => { const t = document.createElementNS(NS, 'text'); t.setAttribute('x', i === 0 ? W - 2 : 2); t.setAttribute('y', H + 14); t.setAttribute('text-anchor', i === 0 ? 'start' : 'end'); t.textContent = lab(series[i].d); svg.append(t); });
     return svg;
   };
-  const list = (rows, f) => table([{ t: 'المصدر', f: (r) => f(r.k) }, { t: 'العدد', num: true, f: (r) => n0(r.n) }], rows);
+  const list = (rows, f, head = 'المصدر', unit = 'العدد') => table([{ t: head, f: (r) => f(r.k) }, { t: unit, num: true, f: (r) => n0(r.n) }], rows);
+  const per = perLabel(st.days);
 
-  const head = h('div', { class: 'head' }, h('h1', {}, 'مؤشرات الموقع'),
+  const head = h('div', { class: 'head' }, h('h1', {}, 'الإحصاءات'),
     h('button', { class: 'btn ghost', disabled: st.status === 'loading', onClick: reload }, st.status === 'loading' ? 'جارٍ التحديث…' : 'تحديث'));
-  if (st.status === 'demo') return h('div', {}, head, h('p', { class: 'hint' }, 'المؤشرات تحتاج الدخول بحساب مسموح (وضع المعاينة لا يتصل بالخدمة).'));
-  if (st.status === 'idle' || st.status === 'loading') return h('div', {}, head, h('p', { class: 'boot' }, 'جارٍ جلب المؤشرات…'));
-  if (st.status === 'err') return h('div', {}, head, h('p', { class: 'hint' }, `تعذّر جلب المؤشرات (${st.err}). تأكد من نشر آخر نسخة من الـ Worker وربط العدّاد.`));
+  const periods = h('div', { class: 'st-tabs st-per', role: 'group', 'aria-label': 'الفترة' }, h('span', { class: 'st-lbl' }, 'الفترة:'),
+    ...PERIODS.map(([d, t]) => h('button', { class: 'st-tab' + (st.days === d ? ' on' : ''), 'aria-pressed': String(st.days === d), disabled: st.status === 'loading', onClick: () => setDays(d) }, t)));
+  if (st.status === 'demo') return h('div', {}, head, h('p', { class: 'hint' }, 'الإحصاءات تحتاج الدخول بحساب مسموح (وضع المعاينة لا يتصل بالخدمة).'));
+  if (st.status === 'idle' || st.status === 'loading') return h('div', {}, head, periods, h('p', { class: 'boot' }, 'جارٍ جلب الإحصاءات…'));
+  if (st.status === 'err') return h('div', {}, head, periods, h('p', { class: 'hint' }, `تعذّر جلب الإحصاءات (${st.err}). تأكد من نشر آخر نسخة من الـ Worker وربط العدّاد.`));
 
   const { own, gsc, ga4, bing, at } = st.data, audit = st.audit;
-  const tabs = [['overview', 'نظرة عامة'], ['visits', 'الزيارات'], ['search', 'البحث'], ['links', 'الروابط الخلفية'], ['seo', 'فحص السيو']];
+  const ownSeries = st.days ? own.series.slice(-st.days) : own.series;
+  const ownLong = st.days === 0 || st.days > 90 ? toMonths(ownSeries, ['v', 'pv']) : ownSeries;
+  const ownSum = ownSeries.reduce((a, x) => ({ v: a.v + (x.v || 0), pv: a.pv + (x.pv || 0) }), { v: 0, pv: 0 });
+  const tabs = [['overview', 'نظرة عامة'], ['visits', 'الزيارات'], ['behavior', 'سلوك الزوار'], ['search', 'البحث'], ['links', 'الروابط الخلفية'], ['seo', 'فحص السيو']];
   const nav = h('div', { class: 'st-tabs', role: 'tablist' }, ...tabs.map(([k, t]) => h('button', { class: 'st-tab' + (st.tab === k ? ' on' : ''), role: 'tab', 'aria-selected': String(st.tab === k), onClick: () => { st.tab = k; reload(true); } }, t)));
-  const stamp = h('p', { class: 'cnt' }, 'آخر تحديث: ' + new Date(at).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }) + ' · بيانات Search Console تتأخر يومين تقريباً');
+  const stamp = h('p', { class: 'cnt' }, 'آخر تحديث: ' + new Date(at).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }) + ` · الفترة: ${per}` + (gsc.ok ? ` · Search Console من ${gsc.range.start}` : '') + ' · بيانات Search Console تتأخر يومين تقريباً' + (st.days === 0 ? ' · يحتفظ Search Console بـ16 شهراً، وGA4 منذ إنشاء الخاصية، والعدّاد الخاص بآخر 400 يوم' : ''));
+  const g = ga4.ok ? ga4 : null, s = gsc.ok ? gsc : null;
+  const gp = g?.prev, sp = s?.prev;
   let body;
 
   if (st.tab === 'overview') {
-    const g = gsc.ok ? gsc : null;
-    const [dc, gc] = g ? delta(g.totals.clicks, g.prev.clicks) : [];
-    const [di, gi] = g ? delta(g.totals.impressions, g.prev.impressions) : [];
-    const [dp, gp] = g ? delta(g.totals.position, g.prev.position, true) : [];
     body = h('div', {},
-      card('الزيارات (عدّاد الموقع)', h('div', { class: 'st-kpis' },
-        kpi('إجمالي الزيارات', n0(own.total)), kpi('اليوم', n0(own.today?.v)), kpi('آخر 7 أيام', n0(own.week.v)), kpi('آخر 30 يوماً', n0(own.month.v)), kpi('مشاهدات الصفحات (30 يوماً)', n0(own.month.pv))),
-        bars(own.series, 'v', 'الزيارات اليومية لآخر 30 يوماً'), h('p', { class: 'st-note' }, 'عدّاد خاص بلا بيانات شخصية؛ تُحتسب الزيارة بالجلسة، ولا تُحتسب زياراتك أنت بعد دخولك للوحة ولا الروبوتات.')),
-      card('الظهور في البحث (Google، آخر 28 يوماً)', g ? [h('div', { class: 'st-kpis' },
-        kpi('مرات الظهور', n0(g.totals.impressions), di, gi), kpi('النقرات', n0(g.totals.clicks), dc, gc), kpi('نسبة النقر', pct(g.totals.ctr)), kpi('متوسط الترتيب', dec1(g.totals.position), dp, gp)),
-        bars(g.series.map((x) => ({ d: x.d, v: x.impressions })), 'v', 'الظهور اليومي في البحث')] : notice('gsc', gsc)),
+      card(`الزيارات (عدّاد الموقع، ${per})`, h('div', { class: 'st-kpis' },
+        kpi('إجمالي الزيارات منذ البداية', n0(own.total)), kpi('اليوم', n0(own.today?.v)), kpi('زيارات الفترة', n0(ownSum.v)), kpi('مشاهدات الفترة', n0(ownSum.pv))),
+        bars(ownLong, 'v', 'الزيارات في الفترة'), h('p', { class: 'st-note' }, 'عدّاد خاص بلا بيانات شخصية؛ تُحتسب الزيارة بالجلسة، ولا تُحتسب زياراتك أنت بعد دخولك للوحة ولا الروبوتات.')),
+      card(`Google Analytics (${per})`, g ? [h('div', { class: 'st-kpis' },
+        kd('المستخدمون', n0(g.totals.users), g.totals.users, gp?.users), kd('الجلسات', n0(g.totals.sessions), g.totals.sessions, gp?.sessions),
+        kd('مشاهدات الصفحات', n0(g.totals.views), g.totals.views, gp?.views), kd('معدل التفاعل', pct(g.totals.engagement), g.totals.engagement, gp?.engagement)),
+        bars(g.series, 'users', 'المستخدمون في الفترة')] : notice('ga4', ga4)),
+      card(`الظهور في بحث Google (${per})`, s ? [h('div', { class: 'st-kpis' },
+        kd('مرات الظهور', n0(s.totals.impressions), s.totals.impressions, sp?.impressions), kd('النقرات', n0(s.totals.clicks), s.totals.clicks, sp?.clicks),
+        kpi('نسبة النقر', pct(s.totals.ctr)), kd('متوسط الترتيب', dec1(s.totals.position), s.totals.position, sp?.position, true)),
+        bars(s.series.map((x) => ({ d: x.d, v: x.impressions })), 'v', 'الظهور في البحث')] : notice('gsc', gsc)),
       card('الروابط الخلفية والسيو', h('div', { class: 'st-kpis' },
-        kpi('روابط واردة (Bing)', bing.ok ? n0(bing.links.total) : '—'), kpi('صفحات بها ملاحظات سيو', audit ? n0(audit.summary.withIssues) + ' من ' + n0(audit.summary.indexable) : '—'), kpi('زيارات GA4 (28 يوماً)', ga4.ok ? n0(ga4.totals.sessions) : '—')),
+        kpi('روابط واردة (Bing)', bing.ok ? n0(bing.links.total) : '—'), kpi('صفحات بها ملاحظات سيو', audit ? n0(audit.summary.withIssues) + ' من ' + n0(audit.summary.indexable) : '—'),
+        kpi('أكثر كلمة جلبت زواراً', s?.queriesByClicks?.[0]?.k || '—'), kpi('أكثر صفحة مشاهدة', g?.pages?.[0] ? (g.pages[0].title || g.pages[0].k) : (own.pages?.[0]?.k || '—'))),
         !bing.ok && notice('bing', bing)));
   } else if (st.tab === 'visits') {
     body = h('div', {},
-      card('مصادر الزيارات (عدّاد الموقع)', h('div', { class: 'st-grid' },
-        list(own.sources, (k) => KIND[k] || k), list(own.referrers, (k) => (k.startsWith('utm:') ? 'حملة: ' + k.slice(4) : k)))),
-      card('أكثر الصفحات مشاهدة', table([{ t: 'الصفحة', ltr: true, f: (r) => r.k }, { t: 'المشاهدات', num: true, f: (r) => n0(r.n) }], own.pages)),
-      card('الدول والأجهزة', h('div', { class: 'st-grid' }, list(own.countries, country), list(own.devices, (k) => DEV[k] || k))),
-      card('Google Analytics 4 (آخر 28 يوماً)', ga4.ok ? [h('div', { class: 'st-kpis' },
-        kpi('الجلسات', n0(ga4.totals.sessions)), kpi('المستخدمون', n0(ga4.totals.users)), kpi('مستخدمون جدد', n0(ga4.totals.newUsers)), kpi('المشاهدات', n0(ga4.totals.views)),
-        kpi('متوسط مدة الجلسة', Math.round(ga4.totals.avgDuration) + ' ث'), kpi('معدل التفاعل', pct(ga4.totals.engagement))),
-      h('div', { class: 'st-grid' }, card('قنوات الاكتساب', list(ga4.channels, (k) => k)), card('أكثر المصادر', list(ga4.sources, (k) => k))),
-      h('div', { class: 'st-grid' }, card('أكثر الصفحات', list(ga4.pages, (k) => h('span', { dir: 'ltr' }, k))), card('الدول', list(ga4.countries, (k) => k)))] : notice('ga4', ga4)));
+      card(`Google Analytics: الزيارات (${per})`, g ? [h('div', { class: 'st-kpis' },
+        kd('المستخدمون', n0(g.totals.users), g.totals.users, gp?.users), kd('مستخدمون جدد', n0(g.totals.newUsers), g.totals.newUsers, gp?.newUsers),
+        kd('الجلسات', n0(g.totals.sessions), g.totals.sessions, gp?.sessions), kd('جلسات متفاعلة', n0(g.totals.engaged), g.totals.engaged, gp?.engaged),
+        kd('المشاهدات', n0(g.totals.views), g.totals.views, gp?.views), kpi('مشاهدات لكل جلسة', dec1(g.totals.sessions ? g.totals.views / g.totals.sessions : 0))),
+        bars(g.series, 'sessions', 'الجلسات في الفترة'),
+        h('div', { class: 'st-grid' }, card('قنوات الاكتساب', list(g.channels, (k) => CHAN[k] || k, 'القناة', 'جلسات')), card('أكثر المصادر', list(g.sources, (k) => k, 'المصدر', 'جلسات'))),
+        h('div', { class: 'st-grid' }, card('الدول', list(g.countries, (k) => k, 'الدولة', 'جلسات')), card('المدن', list(g.cities, (k) => k, 'المدينة', 'جلسات'))),
+        h('div', { class: 'st-grid' }, card('الأجهزة', list(g.devices, (k) => DEV[k] || k, 'الجهاز', 'جلسات')), card('جدد وعائدون', list(g.userType, (k) => UTYPE[k] || k, 'النوع', 'مستخدمون')))] : notice('ga4', ga4)),
+      card('عدّاد الموقع: المصادر', h('div', { class: 'st-grid' },
+        list(own.sources, (k) => KIND[k] || k), list(own.referrers, (k) => (k.startsWith('utm:') ? 'حملة: ' + k.slice(4) : k), 'المُحيل'))),
+      card('عدّاد الموقع: الدول والأجهزة', h('div', { class: 'st-grid' }, list(own.countries, country, 'الدولة'), list(own.devices, (k) => DEV[k] || k, 'الجهاز'))),
+      h('p', { class: 'st-note' }, 'أرقام عدّاد الموقع للمصادر والدول والأجهزة تراكمية منذ بدء العدّاد، أما Google Analytics فبحسب الفترة المختارة.'));
+  } else if (st.tab === 'behavior') {
+    const ev = (rows, head) => list(rows, (k) => EVENT[k] || k, head, 'المرات');
+    body = g ? h('div', {},
+      card(`التفاعل (${per})`, h('div', { class: 'st-kpis' },
+        kd('متوسط مدة الجلسة', dur(g.totals.avgDuration), g.totals.avgDuration, gp?.avgDuration), kd('معدل التفاعل', pct(g.totals.engagement), g.totals.engagement, gp?.engagement),
+        kpi('مشاهدات لكل جلسة', dec1(g.totals.sessions ? g.totals.views / g.totals.sessions : 0)), kd('إجمالي الأحداث', n0(g.totals.events), g.totals.events, gp?.events))),
+      card('أكثر الصفحات تصفحاً', table([{ t: 'الصفحة', f: (r) => h('span', {}, r.title || r.k, h('small', { class: 'st-path', dir: 'ltr' }, r.k)) }, { t: 'المشاهدات', num: true, f: (r) => n0(r.views) }, { t: 'المستخدمون', num: true, f: (r) => n0(r.users) }, { t: 'متوسط الوقت', num: true, f: (r) => dur(r.time) }], g.pages)),
+      card('صفحات الدخول (أول صفحة يراها الزائر)', table([{ t: 'الصفحة', ltr: true, f: (r) => r.k || '/' }, { t: 'الجلسات', num: true, f: (r) => n0(r.sessions) }, { t: 'معدل التفاعل', num: true, f: (r) => pct(r.engagement) }, { t: 'مغادرة سريعة', num: true, f: (r) => pct(r.bounce) }], g.landing)),
+      h('div', { class: 'st-grid' },
+        card('ما يبحث عنه الزوار داخل الموقع', list(g.searches, (k) => k, 'عبارة البحث', 'المرات'), h('p', { class: 'st-note' }, 'من نافذة البحث في الموقع؛ تُسجَّل العبارة بعد توقف الكتابة.')),
+        card('أكثر الأحداث', ev(g.events, 'الحدث'))),
+      h('div', { class: 'st-grid' },
+        card('الملفات المنزّلة', list(g.downloads, (k) => k, 'الملف', 'التنزيلات')),
+        card('روابط خارجية نقر عليها الزوار', list(g.outbound, (k) => k, 'الموقع', 'النقرات'))))
+      : card('سلوك الزوار', notice('ga4', ga4), h('p', { class: 'st-note' }, 'هذا القسم يعتمد على Google Analytics: الصفحات الأكثر تصفحاً ومدة البقاء وصفحات الدخول والبحث داخل الموقع والتنزيلات والنقرات.'));
   } else if (st.tab === 'search') {
-    const q = (rows) => table([{ t: 'الكلمة', f: (r) => r.k }, { t: 'نقرات', num: true, f: (r) => n0(r.clicks) }, { t: 'ظهور', num: true, f: (r) => n0(r.impressions) }, { t: 'نسبة النقر', num: true, f: (r) => pct(r.ctr ?? (r.impressions ? r.clicks / r.impressions : 0)) }, { t: 'الترتيب', num: true, f: (r) => dec1(r.position) }], rows);
+    const q = (rows, empty) => table([{ t: 'الكلمة', f: (r) => r.k }, { t: 'نقرات', num: true, f: (r) => n0(r.clicks) }, { t: 'ظهور', num: true, f: (r) => n0(r.impressions) }, { t: 'نسبة النقر', num: true, f: (r) => pct(r.ctr ?? (r.impressions ? r.clicks / r.impressions : 0)) }, { t: 'الترتيب', num: true, f: (r) => dec1(r.position) }], rows, empty);
     body = h('div', {},
-      gsc.ok ? [
-        card('الكلمات التي قادت الزوار إلى الموقع', q(gsc.queriesByClicks)),
-        card('الكلمات التي ظهر فيها الموقع (الأكثر ظهوراً)', q(gsc.queriesByImpressions)),
-        card('أفضل الصفحات في نتائج البحث', table([{ t: 'الصفحة', ltr: true, f: (r) => shortUrl(r.k) }, { t: 'نقرات', num: true, f: (r) => n0(r.clicks) }, { t: 'ظهور', num: true, f: (r) => n0(r.impressions) }, { t: 'الترتيب', num: true, f: (r) => dec1(r.position) }], gsc.pages)),
+      s ? [
+        card(`النقرات من بحث Google (${per})`, h('div', { class: 'st-kpis' },
+          kd('النقرات', n0(s.totals.clicks), s.totals.clicks, sp?.clicks), kd('الظهور', n0(s.totals.impressions), s.totals.impressions, sp?.impressions), kpi('نسبة النقر', pct(s.totals.ctr)), kd('متوسط الترتيب', dec1(s.totals.position), s.totals.position, sp?.position, true)),
+          bars(s.series.map((x) => ({ d: x.d, v: x.clicks })), 'v', 'النقرات من البحث')),
+        card('الكلمات التي قادت الزوار إلى الموقع', q(s.queriesByClicks)),
+        card('الكلمات التي ظهر فيها الموقع (الأكثر ظهوراً)', q(s.queriesByImpressions)),
+        card('فرص قريبة للتحسين', q(s.opportunities, 'لا فرص واضحة في هذه الفترة.'), h('p', { class: 'st-note' }, 'كلمات يظهر فيها الموقع بين المركز 4 و20 بنسبة نقر منخفضة؛ تحسين عنوان الصفحة المعنية ووصفها أو إضافة محتوى عنها قد يرفع ترتيبها.')),
+        card('أفضل الصفحات في نتائج البحث', table([{ t: 'الصفحة', ltr: true, f: (r) => shortUrl(r.k) }, { t: 'نقرات', num: true, f: (r) => n0(r.clicks) }, { t: 'ظهور', num: true, f: (r) => n0(r.impressions) }, { t: 'الترتيب', num: true, f: (r) => dec1(r.position) }], s.pages)),
         card('الدول والأجهزة', h('div', { class: 'st-grid' },
-          table([{ t: 'الدولة', f: (r) => countryAny(r.k) }, { t: 'نقرات', num: true, f: (r) => n0(r.clicks) }, { t: 'ظهور', num: true, f: (r) => n0(r.impressions) }], gsc.countries),
-          table([{ t: 'الجهاز', f: (r) => DEV[r.k] || r.k }, { t: 'نقرات', num: true, f: (r) => n0(r.clicks) }, { t: 'ظهور', num: true, f: (r) => n0(r.impressions) }], gsc.devices))),
+          table([{ t: 'الدولة', f: (r) => countryAny(r.k) }, { t: 'نقرات', num: true, f: (r) => n0(r.clicks) }, { t: 'ظهور', num: true, f: (r) => n0(r.impressions) }], s.countries),
+          table([{ t: 'الجهاز', f: (r) => DEV[r.k] || r.k }, { t: 'نقرات', num: true, f: (r) => n0(r.clicks) }, { t: 'ظهور', num: true, f: (r) => n0(r.impressions) }], s.devices))),
       ] : card('Google Search Console', notice('gsc', gsc)),
-      card('Bing: الكلمات والظهور', bing.ok ? [h('div', { class: 'st-kpis' }, kpi('ظهور (28 يوماً)', n0(bing.totals.impressions)), kpi('نقرات', n0(bing.totals.clicks))), q(bing.queries)] : notice('bing', bing)));
+      g?.searches?.length ? card('البحث داخل الموقع (GA4)', list(g.searches, (k) => k, 'عبارة البحث', 'المرات')) : null,
+      card('Bing: الكلمات والظهور (آخر 28 يوماً)', bing.ok ? [h('div', { class: 'st-kpis' }, kpi('ظهور', n0(bing.totals.impressions)), kpi('نقرات', n0(bing.totals.clicks))), q(bing.queries)] : notice('bing', bing)));
   } else if (st.tab === 'links') {
     body = bing.ok ? h('div', {},
       card('الروابط الواردة (Bing Webmaster)', h('div', { class: 'st-kpis' }, kpi('إجمالي الروابط الواردة', n0(bing.links.total)), kpi('صفحات مرتبط بها', n0(bing.links.pages.length))),
@@ -114,5 +169,5 @@ export function statsPanel({ h, S, reload }) {
       card('صفحات تحتاج مراجعة', table([{ t: 'الصفحة', ltr: true, f: (r) => r.p }, { t: 'الملاحظات', f: (r) => r.issues.join('، ') }], a.pages.filter((x) => x.issues.length).slice(0, 40), 'كل الصفحات سليمة.')),
       h('p', { class: 'st-note' }, `آخر فحص: ${new Date(a.at).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })}. معايير الفحص: العنوان 15–70 حرفاً، الوصف 70–170، عنوان رئيسي واحد، نص بديل للصور، رابط قانوني، صورة مشاركة.`));
   }
-  return h('div', { class: 'stats' }, head, nav, stamp, body);
+  return h('div', { class: 'stats' }, head, periods, nav, stamp, body);
 }

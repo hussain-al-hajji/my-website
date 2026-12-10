@@ -16,7 +16,7 @@ const Title = tag;
     <Title id={id} data-in>{site.askAi.title || 'اسأل الذكاء الاصطناعي عني'}</Title>
     <ul class="ask-tools" data-in style="--d:1">
       {TOOLS.map((t) => (
-        <li><a href={t.base + encodeURIComponent(q.prompt)} target="_blank" rel="noopener" aria-label={`اسأل ${t.n} عن حسين الحاجي`}>
+        <li><a href={t.base + encodeURIComponent(q.prompt)} target="_blank" rel="noopener" data-ev="ask_ai" data-ev-tool={t.n} aria-label={`اسأل ${t.n} عن حسين الحاجي`}>
           <svg viewBox="0 0 24 24" aria-hidden="true" set:html={t.svg}></svg><span>{t.n}</span></a></li>
       ))}
     </ul>

@@ -68,10 +68,12 @@ const links = contactLinks();
       e.preventDefault();
       if (!f.name.value.trim()) { f.name.focus(); return; }
       const b = body();
+      try { window.gtag?.('event', 'generate_lead', { method: 'email', kit: kit.value || '' }); } catch {}
       location.href = 'mailto:' + email + '?subject=' + encodeURIComponent(b.subject) + '&body=' + encodeURIComponent(b.text);
     });
     document.getElementById('send-wa').addEventListener('click', () => {
       const b = body();
+      try { window.gtag?.('event', 'generate_lead', { method: 'whatsapp', kit: kit.value || '' }); } catch {}
       open('https://wa.me/' + wa + '?text=' + encodeURIComponent(b.subject + '\n\n' + b.text), '_blank', 'noopener');
     });
   </script>

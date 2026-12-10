@@ -2,7 +2,7 @@ import { verifyIdToken, isAllowed, AuthError } from './auth.js';
 import { validatePublish, ValidationError, LIST_FILES, OBJECT_FILES } from './validate.js';
 import { commitFiles, readFile, sha256, canonical, deployStatus } from './github.js';
 import { Stats, BOT_RE } from './stats.js';
-import { searchConsole, analytics4 } from './google.js';
+import { searchConsole, analytics4, periodOf } from './google.js';
 import { bing } from './bing.js';
 import { translateTexts, TranslateError } from './translate.js';
 
@@ -70,11 +70,12 @@ export async function handle(req, env, deps = {}) {
     if (url.pathname === '/api/stats' && req.method === 'GET') {
       await authorize(req, env, deps.auth);
       const f = deps.fetch || fetch;
+      const days = periodOf(url.searchParams.get('days'));
       const [own, gsc, ga4, bg] = await Promise.all([
-        statsStub(env, deps).snapshot(30), settle(searchConsole(env, f)), settle(analytics4(env, f)), settle(bing(env, f)),
+        statsStub(env, deps).snapshot(days === 0 ? 400 : Math.max(30, days)), settle(searchConsole(env, f, deps.now || Date.now(), days)), settle(analytics4(env, f, days)), settle(bing(env, f)),
       ]);
       own.total += Number(env.VISITS_BASE) || 0;
-      return reply(env, req, 200, { own, gsc, ga4, bing: bg, at: new Date().toISOString() });
+      return reply(env, req, 200, { days, own, gsc, ga4, bing: bg, at: new Date().toISOString() });
     }
     if (url.pathname === '/api/content' && req.method === 'GET') {
       await authorize(req, env, deps.auth);

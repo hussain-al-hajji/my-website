@@ -23,11 +23,24 @@ export function ranges(now = Date.now(), len = 28) {
 }
 const row = (r, n = 1) => ({ k: (r.keys || []).slice(0, n).join(' | '), clicks: r.clicks, impressions: r.impressions, ctr: r.ctr, position: r.position });
 
-/** بيانات Search Console لآخر 28 يوماً: إجماليات ومقارنة بالفترة السابقة، السلسلة اليومية، الاستعلامات، الصفحات، الدول، الأجهزة */
-export async function searchConsole(env, f = fetch, now = Date.now()) {
+// الفترات: 7 و28 و90 يوماً وسنة، و0 = كل البيانات التاريخية (Search Console يحتفظ بـ16 شهراً، وGA4 منذ إنشاء الخاصية)
+export const PERIODS = [7, 28, 90, 365, 0];
+export const periodOf = (v) => (v != null && v !== '' && PERIODS.includes(Number(v)) ? Number(v) : 28);
+const GSC_MAX = 486;                                   // نحو 16 شهراً
+const ym = (d) => d.slice(0, 7);
+/** تجميع سلسلة يومية إلى شهور عند الفترات الطويلة */
+export function monthly(series, keys) {
+  const m = new Map();
+  for (const x of series) { const k = ym(x.d); const o = m.get(k) || Object.fromEntries([['d', k], ...keys.map((q) => [q, 0])]); keys.forEach((q) => { o[q] += x[q] || 0; }); m.set(k, o); }
+  return [...m.values()].sort((a, b) => a.d.localeCompare(b.d));
+}
+
+/** بيانات Search Console للفترة المختارة: إجماليات ومقارنة بالفترة السابقة، السلسلة اليومية، الاستعلامات، الصفحات، الدول، الأجهزة، وفرص التحسين */
+export async function searchConsole(env, f = fetch, now = Date.now(), days = 28) {
   if (!env.GSC_SITE) throw new Error('not-configured');
   const token = await googleToken(env, 'https://www.googleapis.com/auth/webmasters.readonly', f);
-  const { start, end, pStart, pEnd } = ranges(now);
+  const all = days === 0, len = all ? GSC_MAX : days;
+  const { start, end, pStart, pEnd } = ranges(now, len);
   const url = `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(env.GSC_SITE)}/searchAnalytics/query`;
   const q = async (body) => {
     const r = await f(url, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -35,48 +48,88 @@ export async function searchConsole(env, f = fetch, now = Date.now()) {
     return (await r.json()).rows || [];
   };
   const [tot, prev, byDate, byQuery, byPage, byCountry, byDevice] = await Promise.all([
-    q({ startDate: start, endDate: end }), q({ startDate: pStart, endDate: pEnd }),
+    q({ startDate: start, endDate: end }), all ? Promise.resolve([]) : q({ startDate: pStart, endDate: pEnd }),
     q({ startDate: start, endDate: end, dimensions: ['date'] }),
-    q({ startDate: start, endDate: end, dimensions: ['query'], rowLimit: 60 }),
-    q({ startDate: start, endDate: end, dimensions: ['page'], rowLimit: 12 }),
+    q({ startDate: start, endDate: end, dimensions: ['query'], rowLimit: 250 }),
+    q({ startDate: start, endDate: end, dimensions: ['page'], rowLimit: 15 }),
     q({ startDate: start, endDate: end, dimensions: ['country'], rowLimit: 8 }),
     q({ startDate: start, endDate: end, dimensions: ['device'] }),
   ]);
   const t = tot[0] || { clicks: 0, impressions: 0, ctr: 0, position: 0 }, p = prev[0] || { clicks: 0, impressions: 0, ctr: 0, position: 0 };
   const queries = byQuery.map((r) => row(r));
   return {
-    range: { start, end }, totals: { clicks: t.clicks, impressions: t.impressions, ctr: t.ctr, position: t.position }, prev: { clicks: p.clicks, impressions: p.impressions, ctr: p.ctr, position: p.position },
-    series: byDate.map((r) => ({ d: r.keys[0], clicks: r.clicks, impressions: r.impressions })),
-    queriesByClicks: [...queries].filter((x) => x.clicks > 0).sort((a, b) => b.clicks - a.clicks).slice(0, 12),
-    queriesByImpressions: [...queries].sort((a, b) => b.impressions - a.impressions).slice(0, 12),
+    days, range: { start, end }, totals: { clicks: t.clicks, impressions: t.impressions, ctr: t.ctr, position: t.position }, prev: all ? null : { clicks: p.clicks, impressions: p.impressions, ctr: p.ctr, position: p.position },
+    series: ((s) => (len > 90 ? monthly(s, ['clicks', 'impressions']) : s))(byDate.map((r) => ({ d: r.keys[0], clicks: r.clicks, impressions: r.impressions }))), monthly: len > 90,
+    queriesByClicks: [...queries].filter((x) => x.clicks > 0).sort((a, b) => b.clicks - a.clicks).slice(0, 15),
+    queriesByImpressions: [...queries].sort((a, b) => b.impressions - a.impressions).slice(0, 15),
+    // فرص قريبة: كلمات يظهر فيها الموقع في الصفحة الأولى أو الثانية بنقرات قليلة، فتحسين عنوان الصفحة ووصفها قد يرفعها
+    opportunities: opportunities(queries),
     pages: byPage.map((r) => row(r)), countries: byCountry.map((r) => row(r)), devices: byDevice.map((r) => row(r)),
   };
 }
+export const opportunities = (queries, n = 12) => queries
+  .filter((x) => x.position >= 4 && x.position <= 20 && x.impressions >= 5 && x.ctr < 0.05)
+  .sort((a, b) => b.impressions - a.impressions).slice(0, n);
 
-/** بيانات GA4 لآخر 28 يوماً: الجلسات والمستخدمون والمصادر والصفحات والدول */
-export async function analytics4(env, f = fetch) {
+/** شكل تقارير GA4 المجمّعة (يُختبر منفصلاً عن الشبكة) */
+export function shapeGa4(res, days) {
+  const m = (r, i) => Number(r?.metricValues?.[i]?.value || 0);
+  const d = (r, i = 0) => r?.dimensionValues?.[i]?.value || '';
+  const rows = (i) => res[i]?.rows || [];
+  const kv = (i, mi = 0) => rows(i).map((r) => ({ k: d(r), n: m(r, mi) })).filter((x) => x.k && x.k !== '(not set)');
+  const tot = (r) => ({ sessions: m(r, 0), users: m(r, 1), newUsers: m(r, 2), views: m(r, 3), avgDuration: m(r, 4), engagement: m(r, 5), engaged: m(r, 6), events: m(r, 7) });
+  const cur = rows(0)[0], prev = days === 0 ? null : rows(1)[0];
+  const ymd = (s) => (s.length === 6 ? `${s.slice(0, 4)}-${s.slice(4, 6)}` : `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`);
+  return {
+    days, monthly: days === 0 || days > 90,
+    totals: tot(cur), prev: prev ? tot(prev) : null,
+    series: rows(2).map((r) => ({ d: ymd(d(r)), users: m(r, 0), sessions: m(r, 1), views: m(r, 2) })).sort((a, b) => a.d.localeCompare(b.d)),
+    channels: kv(3), sources: kv(4),
+    pages: rows(5).map((r) => ({ k: d(r), title: d(r, 1), views: m(r, 0), users: m(r, 1), time: m(r, 0) ? m(r, 2) / m(r, 0) : 0 })),
+    landing: rows(6).map((r) => ({ k: d(r), sessions: m(r, 0), engagement: m(r, 1), bounce: m(r, 2) })),
+    countries: kv(7), cities: kv(8), devices: kv(9), userType: kv(10),
+    events: kv(11), searches: kv(12), downloads: kv(13), outbound: kv(14),
+  };
+}
+
+/** بيانات GA4 للفترة المختارة: الإجماليات ومقارنتها، السلسلة اليومية، المصادر، الصفحات وصفحات الهبوط، الجغرافيا والأجهزة، وسلوك الزوار (الأحداث والبحث داخل الموقع والتنزيلات والروابط الخارجية) */
+export async function analytics4(env, f = fetch, days = 28) {
   if (!env.GA4_PROPERTY_ID) throw new Error('not-configured');
   const token = await googleToken(env, 'https://www.googleapis.com/auth/analytics.readonly', f);
-  const url = `https://analyticsdata.googleapis.com/v1beta/properties/${env.GA4_PROPERTY_ID}:runReport`;
-  const range = [{ startDate: '28daysAgo', endDate: 'yesterday' }];
-  const run = async (body) => {
-    const r = await f(url, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ dateRanges: range, ...body }) });
+  // كل البيانات: من أقدم تاريخ تقبله واجهة GA4، فتعيد ما لدى الخاصية منذ إنشائها
+  const cur = [{ startDate: days === 0 ? '2015-08-14' : `${days}daysAgo`, endDate: 'yesterday' }];
+  const prev = days === 0 ? [{ startDate: 'yesterday', endDate: 'yesterday' }] : [{ startDate: `${days * 2}daysAgo`, endDate: `${days + 1}daysAgo` }];
+  const long = days === 0 || days > 90;
+  const met = (...n) => n.map((name) => ({ name }));
+  const dim = (...n) => n.map((name) => ({ name }));
+  const by = (metricName) => [{ metric: { metricName }, desc: true }];
+  const ev = (names) => ({ filter: { fieldName: 'eventName', inListFilter: { values: names } } });
+  const TOT = met('sessions', 'totalUsers', 'newUsers', 'screenPageViews', 'averageSessionDuration', 'engagementRate', 'engagedSessions', 'eventCount');
+  const reqs = [
+    { dateRanges: cur, metrics: TOT },
+    { dateRanges: prev, metrics: TOT },
+    { dateRanges: cur, dimensions: dim(long ? 'yearMonth' : 'date'), metrics: met('activeUsers', 'sessions', 'screenPageViews'), limit: 400 },
+    { dateRanges: cur, dimensions: dim('sessionDefaultChannelGroup'), metrics: met('sessions'), limit: 8, orderBys: by('sessions') },
+    { dateRanges: cur, dimensions: dim('sessionSource'), metrics: met('sessions'), limit: 10, orderBys: by('sessions') },
+    { dateRanges: cur, dimensions: dim('pagePath', 'pageTitle'), metrics: met('screenPageViews', 'activeUsers', 'userEngagementDuration'), limit: 15, orderBys: by('screenPageViews') },
+    { dateRanges: cur, dimensions: dim('landingPage'), metrics: met('sessions', 'engagementRate', 'bounceRate'), limit: 12, orderBys: by('sessions') },
+    { dateRanges: cur, dimensions: dim('country'), metrics: met('sessions'), limit: 10, orderBys: by('sessions') },
+    { dateRanges: cur, dimensions: dim('city'), metrics: met('sessions'), limit: 10, orderBys: by('sessions') },
+    { dateRanges: cur, dimensions: dim('deviceCategory'), metrics: met('sessions'), orderBys: by('sessions') },
+    { dateRanges: cur, dimensions: dim('newVsReturning'), metrics: met('activeUsers'), orderBys: by('activeUsers') },
+    { dateRanges: cur, dimensions: dim('eventName'), metrics: met('eventCount'), limit: 20, orderBys: by('eventCount') },
+    { dateRanges: cur, dimensions: dim('searchTerm'), metrics: met('eventCount'), dimensionFilter: ev(['search', 'view_search_results']), limit: 20, orderBys: by('eventCount') },
+    { dateRanges: cur, dimensions: dim('fileName'), metrics: met('eventCount'), dimensionFilter: ev(['file_download']), limit: 12, orderBys: by('eventCount') },
+    { dateRanges: cur, dimensions: dim('linkDomain'), metrics: met('eventCount'), dimensionFilter: ev(['click']), limit: 12, orderBys: by('eventCount') },
+  ];
+  // تُرسل التقارير على دفعات (5 تقارير لكل طلب، وهو حد batchRunReports)
+  const url = `https://analyticsdata.googleapis.com/v1beta/properties/${env.GA4_PROPERTY_ID}:batchRunReports`;
+  const batches = [];
+  for (let i = 0; i < reqs.length; i += 5) batches.push(reqs.slice(i, i + 5));
+  const out = await Promise.all(batches.map(async (requests) => {
+    const r = await f(url, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ requests }) });
     if (!r.ok) throw new Error('ga4-' + r.status);
-    return (await r.json()).rows || [];
-  };
-  const m = (r, i) => Number(r.metricValues?.[i]?.value || 0);
-  const d = (r, i = 0) => r.dimensionValues?.[i]?.value || '';
-  const [tot, chan, src, pages, geo] = await Promise.all([
-    run({ metrics: [{ name: 'sessions' }, { name: 'totalUsers' }, { name: 'newUsers' }, { name: 'screenPageViews' }, { name: 'averageSessionDuration' }, { name: 'engagementRate' }] }),
-    run({ dimensions: [{ name: 'sessionDefaultChannelGroup' }], metrics: [{ name: 'sessions' }], limit: 8, orderBys: [{ metric: { metricName: 'sessions' }, desc: true }] }),
-    run({ dimensions: [{ name: 'sessionSource' }], metrics: [{ name: 'sessions' }], limit: 10, orderBys: [{ metric: { metricName: 'sessions' }, desc: true }] }),
-    run({ dimensions: [{ name: 'pagePath' }], metrics: [{ name: 'screenPageViews' }], limit: 10, orderBys: [{ metric: { metricName: 'screenPageViews' }, desc: true }] }),
-    run({ dimensions: [{ name: 'country' }], metrics: [{ name: 'sessions' }], limit: 8, orderBys: [{ metric: { metricName: 'sessions' }, desc: true }] }),
-  ]);
-  const t = tot[0];
-  return {
-    totals: t ? { sessions: m(t, 0), users: m(t, 1), newUsers: m(t, 2), views: m(t, 3), avgDuration: m(t, 4), engagement: m(t, 5) } : { sessions: 0, users: 0, newUsers: 0, views: 0, avgDuration: 0, engagement: 0 },
-    channels: chan.map((r) => ({ k: d(r), n: m(r, 0) })), sources: src.map((r) => ({ k: d(r), n: m(r, 0) })),
-    pages: pages.map((r) => ({ k: d(r), n: m(r, 0) })), countries: geo.map((r) => ({ k: d(r), n: m(r, 0) })),
-  };
+    return (await r.json()).reports || [];
+  }));
+  return shapeGa4(out.flat(), days);
 }

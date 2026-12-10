@@ -120,7 +120,7 @@ test('CORS وفحص الصحة', async () => {
 
 // ---------- الإحصاءات ----------
 import { classifySource, cleanPath, deviceOf, dayKey, Stats } from '../src/stats.js';
-import { googleToken, ranges } from '../src/google.js';
+import { googleToken, ranges, analytics4, periodOf, opportunities, shapeGa4, monthly } from '../src/google.js';
 
 const memStorage = () => {
   const m = new Map();
@@ -182,6 +182,45 @@ test('رمز حساب خدمة Google يُوقَّع ويُطلب', async () => 
   await assert.rejects(googleToken({}, 's', f), /not-configured/);
   const r = ranges(Date.UTC(2026, 5, 29));
   assert.equal(r.end, '2026-06-28'); assert.equal(r.start, '2026-06-01');
+});
+
+test('الإحصاءات: الفترات وفرص البحث وتشكيل تقارير GA4', async () => {
+  assert.equal(periodOf('7'), 7); assert.equal(periodOf('90'), 90); assert.equal(periodOf('365'), 365); assert.equal(periodOf('0'), 0); assert.equal(periodOf('5'), 28); assert.equal(periodOf(null), 28); assert.equal(periodOf(''), 28);
+  assert.deepEqual(monthly([{ d: '2026-01-30', clicks: 2 }, { d: '2026-01-31', clicks: 3 }, { d: '2026-02-01', clicks: 1 }], ['clicks']), [{ d: '2026-01', clicks: 5 }, { d: '2026-02', clicks: 1 }]);
+  const gAll = shapeGa4([{ rows: [] }, { rows: [{ metricValues: [{ value: '9' }] }] }, { rows: [{ dimensionValues: [{ value: '202601' }], metricValues: [{ value: '4' }] }] }], 0);
+  assert.equal(gAll.prev, null); assert.equal(gAll.monthly, true); assert.equal(gAll.series[0].d, '2026-01');
+  const r7 = ranges(Date.UTC(2026, 5, 29), 7);
+  assert.equal(r7.start, '2026-06-22'); assert.equal(r7.end, '2026-06-28'); assert.equal(r7.pEnd, '2026-06-21');
+  const ops = opportunities([{ k: 'a', impressions: 50, clicks: 0, ctr: 0, position: 8 }, { k: 'b', impressions: 90, clicks: 30, ctr: 0.33, position: 2 }, { k: 'c', impressions: 70, clicks: 1, ctr: 0.014, position: 12 }]);
+  assert.deepEqual(ops.map((x) => x.k), ['c', 'a']);
+  const row = (dims, mets) => ({ dimensionValues: dims.map((value) => ({ value })), metricValues: mets.map((value) => ({ value: String(value) })) });
+  const reports = Array.from({ length: 15 }, () => ({ rows: [] }));
+  reports[0].rows = [row([], [100, 80, 60, 300, 75.5, 0.62, 62, 900])];
+  reports[2].rows = [row(['20260602'], [5, 6, 9]), row(['20260601'], [3, 4, 7])];
+  reports[5].rows = [row(['/bio', 'عني'], [40, 20, 800])];
+  reports[12].rows = [row(['التجارة الإلكترونية'], [7]), row(['(not set)'], [3])];
+  const g = shapeGa4(reports, 28);
+  assert.equal(g.totals.sessions, 100); assert.equal(g.totals.events, 900); assert.equal(g.prev, null);
+  assert.deepEqual(g.series.map((x) => x.d), ['2026-06-01', '2026-06-02']);
+  assert.equal(g.pages[0].time, 20);
+  assert.deepEqual(g.searches, [{ k: 'التجارة الإلكترونية', n: 7 }]);
+});
+
+test('GA4: التقارير تُطلب على دفعات من 5 وتُجمع بالترتيب', async () => {
+  const pk = await crypto.subtle.exportKey('pkcs8', privateKey);
+  const pem = '-----BEGIN PRIVATE KEY-----\n' + Buffer.from(pk).toString('base64') + '\n-----END PRIVATE KEY-----\n';
+  const calls = [];
+  const f = async (u, o) => {
+    if (/oauth2/.test(String(u))) return new Response(JSON.stringify({ access_token: 'tok' }));
+    const body = JSON.parse(o.body); calls.push({ u: String(u), n: body.requests.length, auth: o.headers.Authorization, first: body.requests[0] });
+    return new Response(JSON.stringify({ reports: body.requests.map((q) => ({ rows: q.metrics[0].name === 'sessions' && !q.dimensions ? [{ metricValues: [{ value: '12' }] }] : [] })) }));
+  };
+  const g = await analytics4({ GA4_PROPERTY_ID: '123', GOOGLE_SA_JSON: JSON.stringify({ client_email: 'sa@x.iam', private_key: pem }) }, f, 7);
+  assert.equal(calls.length, 3); assert.deepEqual(calls.map((c) => c.n), [5, 5, 5]);
+  assert.match(calls[0].u, /properties\/123:batchRunReports/); assert.equal(calls[0].auth, 'Bearer tok');
+  assert.deepEqual(calls[0].first.dateRanges, [{ startDate: '7daysAgo', endDate: 'yesterday' }]);
+  assert.equal(g.totals.sessions, 12); assert.equal(g.prev.sessions, 12); assert.equal(g.days, 7);
+  await assert.rejects(analytics4({}, f), /not-configured/);
 });
 
 // ---------- الترجمة ----------

@@ -134,3 +134,6 @@ body.admin{background:#f2f1ec;color:var(--ink);font-size:15px}
 .dep.success{background:#dff0e4;color:#1d6b3a}
 .dep.failure,.dep.cancelled{background:#f6dcd9;color:#9b2c24}
 .dep a{color:inherit;text-decoration:underline}
+.st-per{align-items:center;border-bottom:0;padding-bottom:0;margin-bottom:4px}
+.st-lbl{font-size:.82rem;color:var(--ink-2);margin-inline-end:2px}
+.st-path{display:block;font-size:.72rem;color:var(--ink-2);text-align:start}

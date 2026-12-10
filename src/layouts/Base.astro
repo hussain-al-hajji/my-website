@@ -224,8 +224,8 @@ const crumbs = breadcrumbSchema(cleanPath, title);
         <h2 id="pfT" tabindex="-1">حمّل البورتفليو <span class="pf-en" dir="ltr">Download the portfolio</span></h2>
         <p class="cv-sub">اختر لغة الملف. النسخة الإنجليزية مترجمة من المحتوى العربي نفسه. <span class="pf-en" dir="ltr">Choose the file language. The English version is translated from the same content.</span></p>
         <div class="pf-opts">
-          <a class="pill" href={href('/hussain-al-hajji-portfolio.pdf')} download data-pf>العربية <small>Arabic</small></a>
-          <a class="pill" href={href('/hussain-al-hajji-portfolio-en.pdf')} download data-pf>English <small>الإنجليزية</small></a>
+          <a class="pill" href={href('/hussain-al-hajji-portfolio.pdf')} download data-pf data-ev="portfolio_download" data-ev-language="ar">العربية <small>Arabic</small></a>
+          <a class="pill" href={href('/hussain-al-hajji-portfolio-en.pdf')} download data-pf data-ev="portfolio_download" data-ev-language="en">English <small>الإنجليزية</small></a>
         </div>
         <div class="cv-act"><button type="submit" class="cv-x" value="close">إلغاء / Cancel</button></div>
       </form>

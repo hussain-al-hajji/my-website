@@ -76,7 +76,7 @@ export class Stats {
     const url = new URL(req.url);
     const json = (x) => new Response(JSON.stringify(x), { headers: { 'Content-Type': 'application/json' } });
     if (url.pathname === '/hit' && req.method === 'POST') return json(await this.hit(await req.json()));
-    if (url.pathname === '/snapshot') return json(await this.snapshot(Math.min(90, Number(url.searchParams.get('days')) || 30)));
+    if (url.pathname === '/snapshot') return json(await this.snapshot(Math.min(400, Number(url.searchParams.get('days')) || 30)));
     return new Response('not found', { status: 404 });
   }
 }

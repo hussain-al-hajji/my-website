@@ -357,12 +357,12 @@ function resetDemo() {
 // ---------- مؤشرات الموقع ----------
 const STATS = '__stats';
 async function loadStats(force) {
-  const st = S.stats || (S.stats = { status: 'idle', tab: 'overview' });
+  const st = S.stats || (S.stats = { status: 'idle', tab: 'overview', days: 28 });
   if (S.mode !== 'live') { st.status = 'demo'; return render(); }
   if (st.status === 'ok' && !force) return render();
   st.status = 'loading'; render();
   try {
-    const r = await fetch(API + '/api/stats', { headers: { Authorization: 'Bearer ' + (await S.token()) } });
+    const r = await fetch(API + '/api/stats?days=' + st.days, { headers: { Authorization: 'Bearer ' + (await S.token()) } });
     if (!r.ok) throw new Error('رمز ' + r.status);
     st.data = await r.json();
     st.audit = await fetch(B + '/seo-audit.json', { cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
@@ -381,7 +381,7 @@ function render() {
       h('aside', { class: 'side', 'aria-label': 'الأقسام' },
         h('div', { class: 'brand' }, h('img', { src: B + '/brand/icon-192.png', alt: '', width: 28, height: 28 }), h('b', {}, 'لوحة التحكم')),
         h('nav', {}, h('h2', {}, 'التحليلات'),
-          h('button', { class: 'nav' + (S.section === STATS ? ' on' : ''), onClick: () => { S.section = STATS; S.editing = null; render(); loadStats(); } }, 'مؤشرات الموقع')),
+          h('button', { class: 'nav' + (S.section === STATS ? ' on' : ''), onClick: () => { S.section = STATS; S.editing = null; render(); loadStats(); } }, 'الإحصاءات')),
         ...groups.map((g) => h('nav', {}, h('h2', {}, g), ...SECTIONS.filter((s) => s.group === g).sort(navCmp).map((s) =>
           h('button', { class: 'nav' + (s.id === S.section ? ' on' : ''), onClick: () => { S.section = s.id; S.editing = null; S.filter = ''; render(); } },
             s.label, dirty.includes(s.file) ? h('i', { class: 'dot', title: 'تغييرات غير منشورة' }) : '')))),
@@ -395,7 +395,7 @@ function render() {
             S.mode === 'demo' && h('button', { class: 'btn ghost', onClick: resetDemo }, 'مسح المعاينة'),
             dirty.length > 0 && h('button', { class: 'btn ghost', onClick: exportJson }, 'تنزيل JSON'),
             h('button', { class: 'btn primary', disabled: S.busy || !dirty.length, onClick: publish }, S.busy ? 'جارٍ النشر…' : 'نشر التغييرات'))),
-        h('section', { class: S.section === STATS ? 'panel wide' : 'panel' }, S.section === STATS ? statsPanel({ h, S, reload: (soft) => (soft === true ? render() : loadStats(true)) }) : S.editing ? editor(sec) : sec.grouped ? groupedView({ h, S, sec, field, say, render, save: refreshCount, openEditor, clone, getPath, setPath, touch: refreshCount, translateValue, autoTranslate }) : sec.kind === 'list' ? listView(sec) : objectView(sec))),
+        h('section', { class: S.section === STATS ? 'panel wide' : 'panel' }, S.section === STATS ? statsPanel({ h, S, reload: (soft) => (soft === true ? render() : loadStats(true)), setDays: (d) => { S.stats.days = d; loadStats(true); } }) : S.editing ? editor(sec) : sec.grouped ? groupedView({ h, S, sec, field, say, render, save: refreshCount, openEditor, clone, getPath, setPath, touch: refreshCount, translateValue, autoTranslate }) : sec.kind === 'list' ? listView(sec) : objectView(sec))),
     ));
 }
 
