@@ -322,12 +322,16 @@ test('/api/kw-reports: الكتابة بالسر فقط، والتحقق من ا
   assert.equal((await post('a'.repeat(32), { date: 'غلط', summary: 'x' })).status, 400);
   assert.equal((await post('a'.repeat(32), { date: '2026-12-13' })).status, 400);
   assert.equal((await post('a'.repeat(32), ok)).status, 200);
-  assert.equal(store.get('2026-12-13').topics[0].related.length, 1);
-  assert.deepEqual(store.get('2026-12-13').ideas, [{ k: 'فكرة', signal: 'أعلى اقتراح', note: '', covered: true }]);
+  assert.equal([...store.values()].find((x) => x.date === '2026-12-13').topics[0].related.length, 1);
+  assert.deepEqual([...store.values()].find((x) => x.date === '2026-12-13').ideas, [{ k: 'فكرة', signal: 'أعلى اقتراح', note: '', covered: true }]);
   await post('a'.repeat(32), { ...ok, date: '2026-12-20' });
+  await post('a'.repeat(32), { ...ok, date: '2026-12-13' });
+  assert.equal(store.size, 3);   // إيداع بتاريخ مكرر لا يحذف القديم
   const noAuth = await handle(new Request('https://w.test/api/kw-reports'), E, { stats, auth: { getKeys } });
   assert.equal(noAuth.status, 401);
   const list = await handle(new Request('https://w.test/api/kw-reports', { headers: { Authorization: 'Bearer ' + (await mint()) } }), E, { stats, auth: { getKeys } });
   assert.equal(list.status, 200);
-  assert.deepEqual((await list.json()).reports.map((r) => r.date), ['2026-12-20', '2026-12-13']);
+  assert.deepEqual((await list.json()).reports.map((r) => r.date), ['2026-12-20', '2026-12-13', '2026-12-13']);
+  const viaToken = await handle(new Request('https://w.test/api/kw-reports', { headers: { Authorization: 'Bearer ' + 'a'.repeat(32) } }), E, { stats });
+  assert.equal(viaToken.status, 200);
 });

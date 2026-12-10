@@ -186,7 +186,7 @@ export function statsPanel({ h, S, reload, setDays, loadKw }) {
     const reports = kw.reports || [];
     const topicsAll = reports.reduce((n, r) => n + (r.topics?.length || 0), 0);
     const one = (r, i) => h('details', { class: 'kw-rep', open: i === 0 },
-      h('summary', {}, h('b', {}, new Date(r.date + 'T12:00:00').toLocaleDateString('ar-SA-u-nu-latn', { dateStyle: 'long' })), h('span', {}, `${r.topics?.length || 0} مواضيع مقترحة`)),
+      h('summary', {}, h('b', {}, new Date(r.date + 'T12:00:00').toLocaleDateString('ar-SA-u-nu-latn', { dateStyle: 'long' }) + (r.at ? ' · ' + new Date(r.at).toLocaleTimeString('ar-SA-u-nu-latn', { timeStyle: 'short' }) : '')), h('span', {}, `${r.topics?.length || 0} مواضيع مقترحة`)),
       r.summary && h('p', { class: 'kw-sum' }, r.summary),
       r.changes && h('p', { class: 'st-note' }, 'ما تغيّر: ' + r.changes),
       r.topics?.length > 0 && h('div', {}, h('h4', {}, 'مواضيع مقترحة لمقالات جديدة'), table([

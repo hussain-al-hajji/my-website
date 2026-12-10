@@ -91,7 +91,7 @@ export async function handle(req, env, deps = {}) {
       return reply(env, req, e.message === 'not-configured' ? 501 : 502, { error: e.message.slice(0, 40) });
     }
   }
-  // إيداع تقرير كلمات مفتاحية دوري (آلي). يُستبدل تقرير اليوم نفسه إن أُعيد إرساله
+  // إيداع تقرير كلمات مفتاحية دوري (آلي). لكل إيداع معرّف فريد فلا يُحذف شيء قديم
   if (url.pathname === '/api/kw-reports' && req.method === 'POST') {
     const bad = await machineOk();
     if (bad) return reply(env, req, bad, { error: bad === 404 ? 'not-found' : 'unauthorized' });
@@ -119,7 +119,7 @@ export async function handle(req, env, deps = {}) {
       return reply(env, req, 200, { days, blog, own, gsc, ga4, bing: bg, at: new Date().toISOString() });
     }
     if (url.pathname === '/api/kw-reports' && req.method === 'GET') {
-      await authorize(req, env, deps.auth);
+      if (await machineOk()) await authorize(req, env, deps.auth);   // المدير أو سر القراءة الآلية (ليقارن المساعد بالتقارير السابقة)
       return reply(env, req, 200, { reports: await statsStub(env, deps).listReports() });
     }
     if (url.pathname === '/api/content' && req.method === 'GET') {

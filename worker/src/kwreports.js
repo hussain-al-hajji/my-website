@@ -1,4 +1,4 @@
-// تقارير الكلمات المفتاحية الدورية: تُكتب آلياً (بسر STATS_READ_TOKEN) وتُقرأ من لوحة التحكم، وتتراكم دون حذف تلقائي (حتى الحد الأقصى).
+// تقارير الكلمات المفتاحية الدورية: تُكتب آلياً (بسر STATS_READ_TOKEN) وتُقرأ من لوحة التحكم. لكل تقرير معرّف فريد (التاريخ والوقت) فلا يستبدل تقرير تقريراً قديماً، وتتراكم حتى الحد الأقصى.
 export const KW_MAX = 300;
 const str = (v, n) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, n);
 const num = (v) => (Number.isFinite(Number(v)) ? Math.round(Number(v) * 1000) / 1000 : 0);
@@ -18,7 +18,7 @@ export function cleanReport(b) {
   })).filter((t) => t.title);
   const rows = (a) => (Array.isArray(a) ? a : []).slice(0, 25).map((r) => ({ k: str(r?.k, 160), impressions: num(r?.impressions), clicks: num(r?.clicks), position: num(r?.position), note: str(r?.note, 200) })).filter((r) => r.k);
   const out = {
-    id: date, date, source: str(b.source, 60) || 'Search Console',
+    id: date + '-' + new Date().toISOString().slice(11, 19).replace(/:/g, '') + '-' + Math.random().toString(36).slice(2, 6), date, source: str(b.source, 60) || 'Search Console',
     summary: str(b.summary, 2500), changes: str(b.changes, 1500),
     opportunities: rows(b.opportunities), uncovered: (Array.isArray(b.uncovered) ? b.uncovered : []).slice(0, 25).map((x) => str(x, 160)).filter(Boolean),
     ideas: (Array.isArray(b.ideas) ? b.ideas : []).slice(0, 40).map((x) => ({ k: str(x?.k, 160), signal: str(x?.signal, 120), note: str(x?.note, 200), covered: !!x?.covered })).filter((x) => x.k),
