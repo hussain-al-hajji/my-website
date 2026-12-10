@@ -107,8 +107,9 @@ export async function analytics4(env, f = fetch, days = 28) {
   if (!env.GA4_PROPERTY_ID) throw new Error('not-configured');
   const token = await googleToken(env, 'https://www.googleapis.com/auth/analytics.readonly', f);
   // كل البيانات: من أقدم تاريخ تقبله واجهة GA4، فتعيد ما لدى الخاصية منذ إنشائها
-  const cur = [{ startDate: days === 0 ? '2015-08-14' : `${days}daysAgo`, endDate: 'yesterday' }];
-  const prev = days === 0 ? [{ startDate: 'yesterday', endDate: 'yesterday' }] : [{ startDate: `${days * 2}daysAgo`, endDate: `${days + 1}daysAgo` }];
+  // الفترة تشمل اليوم الحالي (بيانات اليوم جزئية وتتأخر ساعات قليلة)، والسابقة بالطول نفسه قبلها مباشرة
+  const cur = [{ startDate: days === 0 ? '2015-08-14' : `${days - 1}daysAgo`, endDate: 'today' }];
+  const prev = days === 0 ? [{ startDate: 'today', endDate: 'today' }] : [{ startDate: `${days * 2 - 1}daysAgo`, endDate: `${days}daysAgo` }];
   const long = days === 0 || days > 90;
   const met = (...n) => n.map((name) => ({ name }));
   const dim = (...n) => n.map((name) => ({ name }));
@@ -141,5 +142,15 @@ export async function analytics4(env, f = fetch, days = 28) {
     if (!r.ok) throw new Error('ga4-' + r.status);
     return (await r.json()).reports || [];
   }));
-  return shapeGa4(out.flat(), days);
+  const res = shapeGa4(out.flat(), days);
+  // الزوار الآن (آخر 30 دقيقة): يؤكد أن القياس يعمل قبل أن تكتمل التقارير اليومية
+  try {
+    const rt = await f(`https://analyticsdata.googleapis.com/v1beta/properties/${env.GA4_PROPERTY_ID}:runRealtimeReport`, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ dimensions: [{ name: 'unifiedScreenName' }], metrics: [{ name: 'activeUsers' }], limit: 8 }) });
+    if (rt.ok) {
+      const j = await rt.json();
+      const rows = (j.rows || []).map((r) => ({ k: r.dimensionValues?.[0]?.value || '', n: Number(r.metricValues?.[0]?.value || 0) }));
+      res.realtime = { users: Number(j.totals?.[0]?.metricValues?.[0]?.value || 0) || rows.reduce((a, x) => a + x.n, 0), pages: rows };
+    }
+  } catch { /* الزوار الآن اختياري */ }
+  return res;
 }

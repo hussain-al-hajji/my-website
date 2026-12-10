@@ -216,14 +216,15 @@ test('GA4: التقارير تُطلب على دفعات من 5 وتُجمع ب�
   const calls = [];
   const f = async (u, o) => {
     if (/oauth2/.test(String(u))) return new Response(JSON.stringify({ access_token: 'tok' }));
+    if (/runRealtimeReport/.test(String(u))) return new Response(JSON.stringify({ rows: [{ dimensionValues: [{ value: 'الرئيسية' }], metricValues: [{ value: '3' }] }] }));
     const body = JSON.parse(o.body); calls.push({ u: String(u), n: body.requests.length, auth: o.headers.Authorization, first: body.requests[0] });
     return new Response(JSON.stringify({ reports: body.requests.map((q) => ({ rows: q.metrics[0].name === 'sessions' && !q.dimensions ? [{ metricValues: [{ value: '12' }] }] : [] })) }));
   };
   const g = await analytics4({ GA4_PROPERTY_ID: '123', GOOGLE_SA_JSON: JSON.stringify({ client_email: 'sa@x.iam', private_key: pem }) }, f, 7);
   assert.equal(calls.length, 3); assert.deepEqual(calls.map((c) => c.n), [5, 5, 5]);
   assert.match(calls[0].u, /properties\/123:batchRunReports/); assert.equal(calls[0].auth, 'Bearer tok');
-  assert.deepEqual(calls[0].first.dateRanges, [{ startDate: '7daysAgo', endDate: 'yesterday' }]);
-  assert.equal(g.totals.sessions, 12); assert.equal(g.prev.sessions, 12); assert.equal(g.days, 7);
+  assert.deepEqual(calls[0].first.dateRanges, [{ startDate: '6daysAgo', endDate: 'today' }]);
+  assert.equal(g.totals.sessions, 12); assert.equal(g.prev.sessions, 12); assert.equal(g.days, 7); assert.equal(g.realtime.users, 3);
   await assert.rejects(analytics4({}, f), /not-configured/);
 });
 
