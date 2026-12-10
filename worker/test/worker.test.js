@@ -315,7 +315,7 @@ test('/api/kw-reports: الكتابة بالسر فقط، والتحقق من ا
   const stats = { putReport: async (r) => { store.set(r.id, r); }, listReports: async () => [...store.values()].sort((a, b) => b.date.localeCompare(a.date)) };
   const E = { STATS_READ_TOKEN: 'a'.repeat(32), ALLOWED_EMAILS: 'owner@example.com', FIREBASE_PROJECT_ID: PROJECT };
   const post = (tok, body) => handle(new Request('https://w.test/api/kw-reports', { method: 'POST', headers: tok ? { Authorization: 'Bearer ' + tok } : {}, body: JSON.stringify(body) }), E, { stats });
-  const ok = { date: '2026-12-13', summary: 'ملخص', topics: [{ title: 'عنوان', keyword: 'كلمة', reason: 'سبب', kit: 'b2b', related: ['online-sale', 'bad slug!'] }] };
+  const ok = { date: '2026-12-13', summary: 'ملخص', ideas: [{ k: 'فكرة', signal: 'أعلى اقتراح', covered: 1 }, { k: '' }], topics: [{ title: 'عنوان', keyword: 'كلمة', reason: 'سبب', kit: 'b2b', related: ['online-sale', 'bad slug!'] }] };
   assert.equal((await handle(new Request('https://w.test/api/kw-reports', { method: 'POST', body: '{}' }), {}, { stats })).status, 404);
   assert.equal((await post('', ok)).status, 401);
   assert.equal((await post('b'.repeat(32), ok)).status, 401);
@@ -323,6 +323,7 @@ test('/api/kw-reports: الكتابة بالسر فقط، والتحقق من ا
   assert.equal((await post('a'.repeat(32), { date: '2026-12-13' })).status, 400);
   assert.equal((await post('a'.repeat(32), ok)).status, 200);
   assert.equal(store.get('2026-12-13').topics[0].related.length, 1);
+  assert.deepEqual(store.get('2026-12-13').ideas, [{ k: 'فكرة', signal: 'أعلى اقتراح', note: '', covered: true }]);
   await post('a'.repeat(32), { ...ok, date: '2026-12-20' });
   const noAuth = await handle(new Request('https://w.test/api/kw-reports'), E, { stats, auth: { getKeys } });
   assert.equal(noAuth.status, 401);

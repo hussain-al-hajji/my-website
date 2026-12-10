@@ -21,6 +21,7 @@ export function cleanReport(b) {
     id: date, date, source: str(b.source, 60) || 'Search Console',
     summary: str(b.summary, 2500), changes: str(b.changes, 1500),
     opportunities: rows(b.opportunities), uncovered: (Array.isArray(b.uncovered) ? b.uncovered : []).slice(0, 25).map((x) => str(x, 160)).filter(Boolean),
+    ideas: (Array.isArray(b.ideas) ? b.ideas : []).slice(0, 40).map((x) => ({ k: str(x?.k, 160), signal: str(x?.signal, 120), note: str(x?.note, 200), covered: !!x?.covered })).filter((x) => x.k),
     topics, at: new Date().toISOString(),
   };
   if (!out.summary && !topics.length) throw new KwReportError('empty');

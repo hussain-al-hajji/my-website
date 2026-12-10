@@ -194,6 +194,9 @@ export function statsPanel({ h, S, reload, setDays, loadKw }) {
         { t: 'الحقيبة', ltr: true, f: (x) => x.kit || '-' }, { t: 'الحالة', f: (x) => STATUS[x.status] || x.status }], r.topics)),
       r.opportunities?.length > 0 && h('div', {}, h('h4', {}, 'فرص قريبة'), table([
         { t: 'الكلمة', f: (x) => h('span', {}, x.k, x.note && h('small', { class: 'st-path' }, x.note)) }, { t: 'ظهور', num: true, f: (x) => n0(x.impressions) }, { t: 'نقرات', num: true, f: (x) => n0(x.clicks) }, { t: 'الترتيب', num: true, f: (x) => dec1(x.position) }], r.opportunities)),
+      r.ideas?.length > 0 && h('div', {}, h('h4', {}, 'كلمات مطلوبة في السوق (اقتراحات بحث قوقل بالعربية في السعودية)'), table([
+        { t: 'الكلمة', f: (x) => h('span', {}, x.k, x.note && h('small', { class: 'st-path' }, x.note)) }, { t: 'إشارة الطلب', f: (x) => x.signal || '-' }, { t: 'في الموقع', f: (x) => (x.covered ? 'له مقال' : 'بلا مقال') }], r.ideas),
+        h('p', { class: 'st-note' }, 'الإشارة مبنية على ظهور العبارة وترتيبها في اقتراحات قوقل، وهي مؤشر اتجاه لا رقم حجم بحث.')),
       r.uncovered?.length > 0 && h('p', { class: 'st-note' }, 'كلمات بلا مقال مخصص: ' + r.uncovered.join('، ')));
     body = kw.status === 'loading' || kw.status === 'idle' ? card('تقارير الكلمات المفتاحية', h('p', { class: 'boot' }, 'جارٍ جلب التقارير…'))
       : kw.status === 'err' ? card('تقارير الكلمات المفتاحية', h('p', { class: 'st-note' }, `تعذّر جلب التقارير (${kw.err}). تأكد من نشر آخر نسخة من الـ Worker.`))
