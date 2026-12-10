@@ -4,6 +4,7 @@ import { commitFiles, readFile, sha256, canonical, deployStatus } from './github
 import { Stats, BOT_RE } from './stats.js';
 import { searchConsole, analytics4, periodOf, keywordReport } from './google.js';
 import { bing } from './bing.js';
+import { cleanReport, KwReportError, KW_MAX } from './kwreports.js';
 import { translateTexts, TranslateError } from './translate.js';
 
 export { Stats };
@@ -39,6 +40,8 @@ export async function authorize(req, env, deps = {}) {
 const statsStub = (env, deps) => deps.stats || {
   hit: async (d) => (await env.STATS.get(env.STATS.idFromName('main')).fetch('https://do/hit', { method: 'POST', body: JSON.stringify(d) })).json(),
   snapshot: async (days) => (await env.STATS.get(env.STATS.idFromName('main')).fetch('https://do/snapshot?days=' + days)).json(),
+  putReport: async (r) => (await env.STATS.get(env.STATS.idFromName('main')).fetch('https://do/kwr', { method: 'POST', body: JSON.stringify({ ...r, max: KW_MAX }) })).json(),
+  listReports: async () => (await env.STATS.get(env.STATS.idFromName('main')).fetch('https://do/kwr')).json(),
 };
 const settle = async (p) => {
   try { return { ok: true, ...(await p) }; } catch (e) { return { ok: false, reason: e.message === 'not-configured' ? 'not-configured' : 'error', detail: String(e.message).slice(0, 60) }; }
@@ -66,22 +69,40 @@ export async function handle(req, env, deps = {}) {
     return reply(env, req, 200, { visit: visit == null ? null : visit + base, total: (total || 0) + base });
   }
 
-  // تقرير الكلمات المفتاحية للقراءة الآلية (مساعد تطوير المحتوى): يعمل فقط إن ضُبط السر STATS_READ_TOKEN، ويُقارن بزمن ثابت
-  if (url.pathname === '/api/keywords' && req.method === 'GET') {
+  // مسارات القراءة والكتابة الآلية (مساعد تطوير المحتوى): تعمل فقط إن ضُبط السر STATS_READ_TOKEN، ويُقارن بزمن ثابت
+  const machineOk = async () => {
     const want = String(env.STATS_READ_TOKEN || '');
     const got = (/^Bearer (.+)$/.exec(req.headers.get('Authorization') || '') || [])[1] || '';
-    if (want.length < 24) return reply(env, req, 404, { error: 'not-found' });
+    if (want.length < 24) return 404;
     // مقارنة بصمتي SHA-256 بزمن ثابت، فلا يكشف زمن الرد شيئاً عن السر
     const h = async (t) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
     const [x, y] = await Promise.all([h(got), h(want)]);
     let diff = 0;
     for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
-    if (diff) return reply(env, req, 401, { error: 'unauthorized' });
+    return diff ? 401 : 0;
+  };
+  if (url.pathname === '/api/keywords' && req.method === 'GET') {
+    const bad = await machineOk();
+    if (bad) return reply(env, req, bad, { error: bad === 404 ? 'not-found' : 'unauthorized' });
     try {
       const days = Number(url.searchParams.get('days')) || 486;
       return reply(env, req, 200, await keywordReport(env, deps.fetch || fetch, deps.now || Date.now(), days));
     } catch (e) {
       return reply(env, req, e.message === 'not-configured' ? 501 : 502, { error: e.message.slice(0, 40) });
+    }
+  }
+  // إيداع تقرير كلمات مفتاحية دوري (آلي). لكل إيداع معرّف فريد فلا يُحذف شيء قديم
+  if (url.pathname === '/api/kw-reports' && req.method === 'POST') {
+    const bad = await machineOk();
+    if (bad) return reply(env, req, bad, { error: bad === 404 ? 'not-found' : 'unauthorized' });
+    try {
+      const rep = cleanReport(await req.json().catch(() => null));
+      await statsStub(env, deps).putReport(rep);
+      return reply(env, req, 200, { ok: true, id: rep.id });
+    } catch (e) {
+      if (e instanceof KwReportError) return reply(env, req, 400, { error: e.message });
+      console.error(e.message);
+      return reply(env, req, 502, { error: 'upstream' });
     }
   }
 
@@ -96,6 +117,10 @@ export async function handle(req, env, deps = {}) {
       ]);
       own.total += Number(env.VISITS_BASE) || 0;
       return reply(env, req, 200, { days, blog, own, gsc, ga4, bing: bg, at: new Date().toISOString() });
+    }
+    if (url.pathname === '/api/kw-reports' && req.method === 'GET') {
+      if (await machineOk()) await authorize(req, env, deps.auth);   // المدير أو سر القراءة الآلية (ليقارن المساعد بالتقارير السابقة)
+      return reply(env, req, 200, { reports: await statsStub(env, deps).listReports() });
     }
     if (url.pathname === '/api/content' && req.method === 'GET') {
       await authorize(req, env, deps.auth);

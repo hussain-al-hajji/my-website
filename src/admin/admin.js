@@ -371,6 +371,17 @@ async function loadStats(force) {
   render();
 }
 
+async function loadKw() {
+  const st = S.stats; if (!st || S.mode !== 'live' || st.kw?.status === 'loading') return;
+  st.kw = { status: 'loading' };
+  try {
+    const r = await fetch(API + '/api/kw-reports', { headers: { Authorization: 'Bearer ' + (await S.token()) } });
+    if (!r.ok) throw new Error('رمز ' + r.status);
+    st.kw = { status: 'ok', reports: (await r.json()).reports || [] };
+  } catch (e) { st.kw = { status: 'err', err: e.message }; }
+  render();
+}
+
 // ---------- العرض ----------
 function render() {
   const sec = secOf(S.section);
@@ -395,7 +406,7 @@ function render() {
             S.mode === 'demo' && h('button', { class: 'btn ghost', onClick: resetDemo }, 'مسح المعاينة'),
             dirty.length > 0 && h('button', { class: 'btn ghost', onClick: exportJson }, 'تنزيل JSON'),
             h('button', { class: 'btn primary', disabled: S.busy || !dirty.length, onClick: publish }, S.busy ? 'جارٍ النشر…' : 'نشر التغييرات'))),
-        h('section', { class: S.section === STATS ? 'panel wide' : 'panel' }, S.section === STATS ? statsPanel({ h, S, reload: (soft) => (soft === true ? render() : loadStats(true)), setDays: (d) => { S.stats.days = d; loadStats(true); } }) : S.editing ? editor(sec) : sec.grouped ? groupedView({ h, S, sec, field, say, render, save: refreshCount, openEditor, clone, getPath, setPath, touch: refreshCount, translateValue, autoTranslate }) : sec.kind === 'list' ? listView(sec) : objectView(sec))),
+        h('section', { class: S.section === STATS ? 'panel wide' : 'panel' }, S.section === STATS ? statsPanel({ h, S, reload: (soft) => (soft === true ? render() : loadStats(true)), setDays: (d) => { S.stats.days = d; loadStats(true); }, loadKw }) : S.editing ? editor(sec) : sec.grouped ? groupedView({ h, S, sec, field, say, render, save: refreshCount, openEditor, clone, getPath, setPath, touch: refreshCount, translateValue, autoTranslate }) : sec.kind === 'list' ? listView(sec) : objectView(sec))),
     ));
 }
 

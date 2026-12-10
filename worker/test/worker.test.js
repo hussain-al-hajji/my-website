@@ -308,3 +308,30 @@ test('حالة البناء: الإيداع الملغى بإيداع أحدث �
   assert.equal((await deployStatus(e, 'a', f([run('a', 'completed', 'failure', '2026-01-01T00:01:00Z')]))).state, 'failure');
   assert.equal((await deployStatus(e, 'zz', f(newest))).state, 'queued');
 });
+
+// ---------- تقارير الكلمات المفتاحية الدورية ----------
+test('/api/kw-reports: الكتابة بالسر فقط، والتحقق من المحتوى، والقراءة للمدير فقط', async () => {
+  const store = new Map();
+  const stats = { putReport: async (r) => { store.set(r.id, r); }, listReports: async () => [...store.values()].sort((a, b) => b.date.localeCompare(a.date)) };
+  const E = { STATS_READ_TOKEN: 'a'.repeat(32), ALLOWED_EMAILS: 'owner@example.com', FIREBASE_PROJECT_ID: PROJECT };
+  const post = (tok, body) => handle(new Request('https://w.test/api/kw-reports', { method: 'POST', headers: tok ? { Authorization: 'Bearer ' + tok } : {}, body: JSON.stringify(body) }), E, { stats });
+  const ok = { date: '2026-12-13', summary: 'ملخص', ideas: [{ k: 'فكرة', signal: 'أعلى اقتراح', covered: 1 }, { k: '' }], topics: [{ title: 'عنوان', keyword: 'كلمة', reason: 'سبب', kit: 'b2b', related: ['online-sale', 'bad slug!'] }] };
+  assert.equal((await handle(new Request('https://w.test/api/kw-reports', { method: 'POST', body: '{}' }), {}, { stats })).status, 404);
+  assert.equal((await post('', ok)).status, 401);
+  assert.equal((await post('b'.repeat(32), ok)).status, 401);
+  assert.equal((await post('a'.repeat(32), { date: 'غلط', summary: 'x' })).status, 400);
+  assert.equal((await post('a'.repeat(32), { date: '2026-12-13' })).status, 400);
+  assert.equal((await post('a'.repeat(32), ok)).status, 200);
+  assert.equal([...store.values()].find((x) => x.date === '2026-12-13').topics[0].related.length, 1);
+  assert.deepEqual([...store.values()].find((x) => x.date === '2026-12-13').ideas, [{ k: 'فكرة', signal: 'أعلى اقتراح', note: '', covered: true }]);
+  await post('a'.repeat(32), { ...ok, date: '2026-12-20' });
+  await post('a'.repeat(32), { ...ok, date: '2026-12-13' });
+  assert.equal(store.size, 3);   // إيداع بتاريخ مكرر لا يحذف القديم
+  const noAuth = await handle(new Request('https://w.test/api/kw-reports'), E, { stats, auth: { getKeys } });
+  assert.equal(noAuth.status, 401);
+  const list = await handle(new Request('https://w.test/api/kw-reports', { headers: { Authorization: 'Bearer ' + (await mint()) } }), E, { stats, auth: { getKeys } });
+  assert.equal(list.status, 200);
+  assert.deepEqual((await list.json()).reports.map((r) => r.date), ['2026-12-20', '2026-12-13', '2026-12-13']);
+  const viaToken = await handle(new Request('https://w.test/api/kw-reports', { headers: { Authorization: 'Bearer ' + 'a'.repeat(32) } }), E, { stats });
+  assert.equal(viaToken.status, 200);
+});

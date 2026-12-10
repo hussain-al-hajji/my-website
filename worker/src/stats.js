@@ -76,6 +76,14 @@ export class Stats {
     const url = new URL(req.url);
     const json = (x) => new Response(JSON.stringify(x), { headers: { 'Content-Type': 'application/json' } });
     if (url.pathname === '/hit' && req.method === 'POST') return json(await this.hit(await req.json()));
+    if (url.pathname === '/kwr' && req.method === 'POST') {
+      const r = await req.json();
+      await this.storage.put('kwr:' + r.id, r);
+      const keys = [...(await this.storage.list({ prefix: 'kwr:' })).keys()].sort();
+      if (keys.length > (r.max || 300)) await this.storage.delete(keys.slice(0, keys.length - (r.max || 300)));
+      return json({ ok: true });
+    }
+    if (url.pathname === '/kwr') return json([...(await this.storage.list({ prefix: 'kwr:' })).values()].sort((a, b) => b.date.localeCompare(a.date)));
     if (url.pathname === '/snapshot') return json(await this.snapshot(Math.min(400, Number(url.searchParams.get('days')) || 30)));
     return new Response('not found', { status: 404 });
   }
