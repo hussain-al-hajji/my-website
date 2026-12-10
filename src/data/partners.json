@@ -1,5 +1,16 @@
 [
   {
+    "id": "pmxi0s54rul",
+    "name": "الخطوط السعودية",
+    "group": "private",
+    "country": "",
+    "logo": "/img/uploads/screenshot-2026-12-10-at-11-39-mxi0t3o7.webp",
+    "en": {
+      "name": "The Saudi lines"
+    },
+    "marquee": true
+  },
+  {
     "id": "p001",
     "name": "مؤسسة الأمير محمد بن سلمان (مسك)",
     "group": "gov",
