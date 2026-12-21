@@ -1368,6 +1368,11 @@ h2.h2::after,.sec-head h2::after{content:"";display:block;width:clamp(96px,13vw,
 .card-ask .ask-tools a:hover{border-color:#b9b8b1;background:#fafaf8}
 .card-ask .ask-tools svg{width:28px;height:28px}
 
+/* اسم الكاتب ونبذته تحت عنوان المقال */
+.byline{margin-top:18px;padding-inline-start:16px;border-inline-start:3px solid var(--action)}
+.byline a{display:inline-block;padding-block:4px;color:var(--action);font-weight:700}
+.byline a:hover{text-decoration:underline;text-underline-offset:3px}
+.byline-bio{margin-top:2px;font-size:var(--t-small);color:var(--ink-2);line-height:1.8}
 /* المقالات: فهرس الأقسام والأسئلة الشائعة وبطاقة الحقيبة والمقالات المرتبطة */
 .toc{margin:0 0 34px;padding:18px 22px;border:1px solid var(--hair);border-radius:var(--r-card);background:var(--bg-alt)}
 .toc b{display:block;font-size:var(--t-body);margin-bottom:8px}

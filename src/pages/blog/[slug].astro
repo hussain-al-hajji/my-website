@@ -31,7 +31,7 @@ const desc = (post.seoDesc || post.summary).slice(0, 200);
 const jsonld = [{
   '@context': 'https://schema.org', '@type': 'Article', headline: post.title, inLanguage: 'ar',
   mainEntityOfPage: abs('/blog/' + post.slug), url: abs('/blog/' + post.slug), wordCount: words,
-  author: { '@type': 'Person', '@id': abs('/') + '#person', name: site.name, url: abs('/') },
+  author: { '@type': 'Person', '@id': abs('/') + '#person', name: site.name, url: abs('/'), jobTitle: site.role, ...(site.authorBio ? { description: site.authorBio } : {}), sameAs: [site.contact.linkedin].filter(Boolean) },
   publisher: { '@type': 'Person', name: site.name }, image: abs(post.cover), description: desc,
   ...(post.date ? { datePublished: post.date } : {}), ...(modified ? { dateModified: modified } : {}),
 }, ...(faq.length ? [{
@@ -45,6 +45,10 @@ const jsonld = [{
     <div class="measure">
       <p class="crumbs"><a href={href('/blog')}>محتوى مضيء</a> / {POST_KIND[post.kind]}</p>
       <h1 style="font-size:var(--t-h1);line-height:1.2">{post.title}</h1>
+      <div class="byline">
+        <p>بقلم <a href={href('/')} rel="author">{site.name}</a></p>
+        {site.authorBio && <p class="byline-bio">{site.authorBio}</p>}
+      </div>
       <p class="meta" style="color:var(--ink-2);margin-top:12px">{post.date ? dateAr(post.date) + ' · ' : ''}{post.updated ? 'آخر تحديث ' + dateAr(post.updated) + ' · ' : ''}قراءة نحو {mins} دقائق</p>
       <img src={href(post.cover)} alt="" style="border-radius:var(--r-tile);margin:36px 0;width:100%;max-height:460px;object-fit:cover">
       {heads.length >= 3 && (

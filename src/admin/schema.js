@@ -322,6 +322,7 @@ export const SECTIONS = [
       { k: 'description', label: 'وصف الموقع: الرئيسية ونتائج البحث ومعاينة المشاركة وبقية الصفحات (نحو 150 حرفاً)', type: 'textarea', rows: 3, help: 'يظهر تحت عنوان الموقع في قوقل وعند مشاركة الرابط، ويُستخدم وصفاً لأي صفحة بلا وصف خاص، وفي بيانات الموقع المنظّمة وllms.txt وبطاقة الاتصال.' },
       { k: 'hero.headline', label: 'الاسم (نص بديل للمخطوطة)', type: 'text' },
       { k: 'focus', label: 'عبارة التخصص تحت الدور (بطاقتي، السيرة PDF، البورتفوليو، عرض الأسعار)', type: 'text' },
+      { k: 'authorBio', label: 'نبذة الكاتب (تظهر تحت اسمك في كل مقالات المدونة)', type: 'textarea', rows: 3 },
       { k: 'cvHead', label: 'سطرا التعريف تحت الاسم في السيرة الذاتية PDF (سطر لكل خانة)', type: 'lines', help: 'الأول للألقاب والثاني للتخصص والجائزة. يُستخدم الرمز | بين الألقاب.' },
       { k: 'cvLogos', label: 'شعارات الجهات تحت ترويسة السيرة الذاتية PDF (بالترتيب)', type: 'objects', fields: [{ k: 'logo', label: 'الشعار', type: 'image' }, { k: 'name', label: 'الاسم (نص بديل)', type: 'text' }, { k: 'en', label: 'English name', type: 'text', ltr: true }] },
       { k: 'en.cvHead', label: 'English: the two CV header lines', type: 'lines', ltr: true, tr: 'cvHead' },
