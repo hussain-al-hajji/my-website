@@ -416,6 +416,9 @@ a.row:hover b{color:var(--action)}
 .prose ul,.prose ol{padding-inline-start:1.4em;margin:0 0 1.2em;display:grid;gap:6px}
 .prose a{color:var(--action);text-decoration:underline;text-underline-offset:3px}
 .prose strong{font-weight:700}
+.prose table{width:100%;border-collapse:collapse;margin:0 0 1.6em;font-variant-numeric:tabular-nums}
+.prose th,.prose td{padding:10px 12px;border-bottom:1px solid var(--hair);text-align:start;line-height:1.6}
+.prose th{font-size:var(--t-small);color:var(--ink-2)}
 .prose blockquote{border-inline-start:3px solid var(--action);padding-inline-start:20px;color:var(--ink-2);margin:1.4em 0}
 .prose img{border-radius:var(--r-card);margin:1.4em 0}
 
