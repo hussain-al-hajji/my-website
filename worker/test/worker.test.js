@@ -335,3 +335,52 @@ test('/api/kw-reports: الكتابة بالسر فقط، والتحقق من ا
   const viaToken = await handle(new Request('https://w.test/api/kw-reports', { headers: { Authorization: 'Bearer ' + 'a'.repeat(32) } }), E, { stats });
   assert.equal(viaToken.status, 200);
 });
+
+// ---------- مركز التحميل ----------
+import { checkUrl, extractMedia, scanUrl, MediaError } from '../src/media.js';
+
+test('مركز التحميل: يرفض الروابط الداخلية والخطرة', () => {
+  for (const u of ['http://localhost/a', 'http://127.0.0.1/a', 'http://10.0.0.5/x', 'http://192.168.1.1/x', 'http://169.254.169.254/latest', 'http://2130706433/', 'http://[::1]/', 'http://a.local/x', 'file:///etc/passwd', 'ftp://example.com/x', 'https://user:pw@example.com/', 'https://example.com:8080/', 'javascript:alert(1)', '']) {
+    assert.throws(() => checkUrl(u), MediaError, u);
+  }
+  assert.equal(checkUrl('https://example.com/a.jpg').hostname, 'example.com');
+});
+
+test('مركز التحميل: يستخرج الصور والفيديو والصوت من الصفحة', () => {
+  const html = `<html><head><title>صفحة &amp; اختبار</title>
+    <meta property="og:image" content="/img/cover.jpg"><meta content="https://cdn.example.com/v.mp4" property="og:video">
+    </head><body><img src="a.png" srcset="a-1x.png 1x, a-2x.png 2x"><img data-src="//cdn.example.com/lazy.webp">
+    <video src="clip.webm" poster="poster.jpg"></video><audio><source src="s.mp3" type="audio/mpeg"></audio>
+    <a href="/files/doc.pdf">pdf</a><a href="/files/song.m4a">m</a><script>var x="https:\\/\\/cdn.example.com\\/s.m3u8";</script></body></html>`;
+  const urls = extractMedia(html, 'https://example.com/post/1').map((x) => x.url);
+  for (const u of ['https://example.com/img/cover.jpg', 'https://cdn.example.com/v.mp4', 'https://example.com/post/a.png', 'https://example.com/post/a-2x.png', 'https://cdn.example.com/lazy.webp', 'https://example.com/post/clip.webm', 'https://example.com/post/poster.jpg', 'https://example.com/post/s.mp3', 'https://example.com/files/song.m4a', 'https://cdn.example.com/s.m3u8']) assert.ok(urls.includes(u), u);
+  assert.ok(!urls.some((u) => u.endsWith('doc.pdf')));
+});
+
+test('مركز التحميل: فحص صفحة بجلب وهمي، وملف مباشر، ورفض غير الوسائط', async () => {
+  const page = '<title>ت</title><img src="/p.jpg"><img src="/dot.gif"><a href="/x.mp4">v</a>';
+  const f = async (u, init) => {
+    u = String(u);
+    if (u.endsWith('/page')) return new Response(page, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    if (u.endsWith('/p.jpg')) return new Response(null, { headers: { 'Content-Type': 'image/jpeg', 'Content-Length': '90000' } });
+    if (u.endsWith('/dot.gif')) return new Response(null, { headers: { 'Content-Type': 'image/gif', 'Content-Length': '43' } });
+    if (u.endsWith('/x.mp4')) return new Response(null, { headers: { 'Content-Type': 'video/mp4', 'Content-Length': '5000000' } });
+    if (u.endsWith('/direct.png')) return new Response('x', { headers: { 'Content-Type': 'image/png' } });
+    if (u.endsWith('/redir')) return new Response(null, { status: 302, headers: { Location: 'http://127.0.0.1/secret' } });
+    return new Response('{}', { headers: { 'Content-Type': 'application/zip' } });
+  };
+  const r = await scanUrl('https://example.com/page', f);
+  assert.equal(r.title, 'ت');
+  assert.deepEqual(r.items.map((x) => x.kind), ['video', 'image']);   // النقطة الدقيقة استُبعدت
+  const d = await scanUrl('https://example.com/direct.png', f);
+  assert.equal(d.items.length, 1);
+  await assert.rejects(scanUrl('https://example.com/redir', f), MediaError);   // تحويل إلى عنوان داخلي
+  await assert.rejects(scanUrl('https://example.com/file.zip', f), MediaError);
+});
+
+test('مركز التحميل: المسارات تتطلب مديراً', async () => {
+  const res = await handle(new Request('https://w/api/media/scan', { method: 'POST', body: JSON.stringify({ url: 'https://example.com' }) }), {});
+  assert.equal(res.status, 401);
+  const res2 = await handle(new Request('https://w/api/media/file?url=https://example.com/a.jpg'), {});
+  assert.equal(res2.status, 401);
+});

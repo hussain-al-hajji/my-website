@@ -6,6 +6,7 @@ import { searchConsole, analytics4, periodOf, keywordReport } from './google.js'
 import { bing } from './bing.js';
 import { cleanReport, KwReportError, KW_MAX } from './kwreports.js';
 import { translateTexts, TranslateError } from './translate.js';
+import { scanUrl, fetchFile, MediaError } from './media.js';
 
 export { Stats };
 
@@ -134,6 +135,18 @@ export async function handle(req, env, deps = {}) {
       const texts = await translateTexts(env, b && b.texts, deps);
       return reply(env, req, 200, { texts });
     }
+    if (url.pathname === '/api/media/scan' && req.method === 'POST') {
+      await authorize(req, env, deps.auth);
+      const b = await req.json().catch(() => null);
+      return reply(env, req, 200, await scanUrl(b && b.url, deps.fetch || fetch));
+    }
+    if (url.pathname === '/api/media/file' && req.method === 'GET') {
+      await authorize(req, env, deps.auth);
+      const f = await fetchFile(url.searchParams.get('url'), url.searchParams.get('ref'), deps.fetch || fetch);
+      const headers = { 'Content-Type': f.mime, 'Cache-Control': 'no-store', ...cors(env, req) };
+      if (f.length) headers['Content-Length'] = String(f.length);
+      return new Response(f.body, { status: 200, headers });
+    }
     if (url.pathname === '/api/deploy' && req.method === 'GET') {
       await authorize(req, env, deps.auth);
       const sha = url.searchParams.get('sha') || '';
@@ -161,6 +174,7 @@ export async function handle(req, env, deps = {}) {
   } catch (e) {
     if (e instanceof AuthError) return reply(env, req, e.message === 'forbidden' ? 403 : 401, { error: e.message });
     if (e instanceof TranslateError) return reply(env, req, e.message === 'not-configured' ? 501 : e.message === 'bad-request' || e.message === 'too-long' ? 400 : 502, { error: e.message });
+    if (e instanceof MediaError) return reply(env, req, 400, { error: e.message });
     if (e instanceof ValidationError) return reply(env, req, 400, { error: 'invalid', message: e.message });
     console.error(e.message);
     return reply(env, req, 502, { error: 'upstream' });
